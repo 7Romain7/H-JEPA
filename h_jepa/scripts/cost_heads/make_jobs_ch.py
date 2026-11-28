@@ -7,6 +7,7 @@
   E : tetes entrainees sur le latent de niveau 2 (lv2_*) : entrainement + diagnostic + GD en un job,
       et GD des tetes QRL / GCIVL de niveau 1
   F : world models reentraines avec straightening (WM non gele) : entrainement + diagnostic + GD
+  G : comme F, 6 epoques, 5 seeds : wm_base et L_curv 0,1 sur h avec plusieurs poids SIGReg de h
   S : test rapide de F (200 batches, 1 seed, variante tete)
 
 Ecrit jobs_ch_<phase>.txt. Lancement :
@@ -37,6 +38,11 @@ WM_RUNS = {  # nom -> (cout de planification, overrides Hydra de main_hjepa.py)
     'wm_h_c0.1': ('curv_head', 'level1.curv.weight=0.1 level1.curv.head=true'),
     'wm_h_c1': ('curv_head', 'level1.curv.weight=1 level1.curv.head=true'),
 }
+WM6_COMMON = 'loader.batch_size=64 trainer.max_epochs=6'
+SEEDS_G = [42, 43, 44, 45, 46]
+WM6_RUNS = {'wm6_base': ('l2', '')}
+WM6_RUNS.update({f'wm6_h_c0.1_sg{sg}': ('curv_head', 'level1.curv.weight=0.1 level1.curv.head=true '
+                 f'level1.curv.head_sigreg_weight={sg}') for sg in ['0.01', '0.03', '0.09', '0.3', '1']})
 LV2_HEADS = {  # tetes sur E2(z), E2 encodeur de niveau 2 gele
     f'lv2_{n}': HEADS[n] + ' --level2'
     for n in ['straight_c1_s0.001', 'straight_c1_s0.01', 'straight_c1_s0.1', 'sigreg_only', 'qrl', 'gcivl']
@@ -45,7 +51,7 @@ LV2_HEADS = {  # tetes sur E2(z), E2 encodeur de niveau 2 gele
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('phase', choices=list('ABCDEFS'))
+    p.add_argument('phase', choices=list('ABCDEFGS'))
     p.add_argument('--heads', nargs='*', default=[])
     p.add_argument('--gd', action='store_true', help='phase D : aussi le planificateur GD (AdamW)')
     a = p.parse_args()
@@ -68,6 +74,10 @@ def main():
         for name, (head, ov) in WM_RUNS.items():
             for s in SEEDS:
                 lines.append(f'ch_{name}_s{s} | {J} wm {s} {name} {head} {WM_COMMON} {ov}'.rstrip())
+    elif a.phase == 'G':  # seed-major order: every config gets its first seeds early
+        for s in SEEDS_G:
+            for name, (head, ov) in WM6_RUNS.items():
+                lines.append(f'ch_{name}_s{s} | {J} wm {s} {name} {head} {WM6_COMMON} {ov}'.rstrip())
     elif a.phase == 'S':
         lines.append(f'ch_wm_smoke3 | {J} wm 42 wm_smoke curv_head level1.curv.weight=1 '
                      'level1.curv.head=true trainer.max_epochs=1 ++trainer.limit_train_batches=200 '

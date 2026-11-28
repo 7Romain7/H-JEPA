@@ -214,6 +214,6 @@ pipeline sur le checkpoint de l'époque 2 de `wm_h_c1` seed 42.
 
 ```bash
 bash h_jepa/scripts/cost_heads/hjepa_setup.sh          # env + checkpoints + tâches (cluster)
-python h_jepa/scripts/cost_heads/make_jobs_ch.py A|B|C|D  # listes de jobs (x-cluster/cluster.py)
+python h_jepa/scripts/cost_heads/make_jobs_ch.py A|B|C|D|E|F|G  # listes de jobs (x-cluster/cluster.py)
 python h_jepa/scripts/cost_heads/aggregate_ch.py $HJEPA_HOME/results
 ```

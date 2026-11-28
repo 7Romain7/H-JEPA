@@ -110,6 +110,10 @@ case $kind in
       --out "$H/results/diag/seed${seed}_$out.json" "${args[@]}"
     python eval.py --config-name pusht_flat seed="$seed" policy="$CK" \
       ++cost_head="$head" output.dir="$H/results/plan/gd_$out/seed$seed"
+    if [ "$head" = curv_head ]; then   # same world model, L2 cost in z
+      python eval.py --config-name pusht_flat seed="$seed" policy="$CK" \
+        ++cost_head=l2 output.dir="$H/results/plan/gd_${out}_z/seed$seed"
+    fi
     ;;
   *) echo "unknown job kind $kind"; exit 2 ;;
 esac
