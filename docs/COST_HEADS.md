@@ -142,6 +142,10 @@ d'entraînement de H-JEPA (`level1.curv.weight` = λ_curv), soit directement sur
 de planification L2 dans z), soit sur une tête h entraînée conjointement avec SIGReg
 (`level1.curv.head=true`, `wm_h_*`, coût de planification ‖h(ẑ) − h(g)‖², `cost_head=curv_head`).
 λ_curv ∈ {0 (`wm_base`), 0,1, 1}, seeds 42/43/44, config `pusht_hjepa_l2`.
+Le SIGReg de la tête h a un poids fixe de 0,09 (`level1.curv.head_sigreg_weight`, le même que le
+SIGReg du world model sur z), non multiplié par λ_curv : la perte ajoutée est
+λ_curv · L_curv(h(z)) + 0,09 · SIGReg(h(z)), soit un rapport straightening / SIGReg de ≈ 1,1
+(λ_curv 0,1) et ≈ 11 (λ_curv 1).
 
 **Budget réduit** : batch 64 et 3 époques (79 755 pas), contre la config par défaut (batch 128, 9 époques) des
 checkpoints publiés. Le batch 128 ne tenait pas en mémoire GPU sur les machines du cluster (fuite
@@ -183,6 +187,9 @@ pipeline sur le checkpoint de l'époque 2 de `wm_h_c1` seed 42.
   world model réentraîné). Avec λ 0,1, la planification dans h égale `wm_base` (25,3 % contre
   26,0 %, dans le bruit) ; avec λ 1, h a un rang de 24/128 et la planification s'effondre (5,3 %),
   comme la tête straightening gelée (λ SIGReg 0,001 : rang 17, 22,7 %).
+- **Rapport straightening / SIGReg.** À rapport comparable (≈ 11 pour `wm_h_c1`, 10 pour la tête
+  gelée `straight_c1_s0.1`), h s'effondre bien plus en entraînement joint (rang 24 contre 126/128).
+  Hypothèse : z bouge aussi et se plie au straightening. Un seul poids SIGReg a été testé ici.
 - **Conclusion.** L'entraînement joint ne bat pas le coût L2 du world model réentraîné au même
   budget, et aucune variante n'approche le checkpoint publié. Un coût plus « droit » le long des
   trajectoires expertes n'aide pas l'optimiseur GD. Non testé : la planification L2 dans z pour les
