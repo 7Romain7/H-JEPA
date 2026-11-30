@@ -196,6 +196,61 @@ pipeline sur le checkpoint de l'époque 2 de `wm_h_c1` seed 42.
   variantes h (le world model de `wm_h_c0.1` a le meilleur diagnostic L2 de cette section), et le
   budget complet (batch 128, 9 époques).
 
+### Entraînement joint, 6 époques : poids SIGReg de h
+
+Pour séparer l'effet du straightening de celui du poids SIGReg de la tête h, λ_curv est fixé à 0,1
+(sur h) et le poids SIGReg de h varie : λ_SIGReg ∈ {0,01 ; 0,03 ; 0,09 ; 0,3 ; 1}
+(`level1.curv.head_sigreg_weight`), soit un rapport straightening / SIGReg de 10 à 0,1. Référence au
+même budget : `wm6_base` (λ_curv 0). Batch 64, **6 époques** (159 510 pas), seeds 42 à 46. Chaque
+world model avec tête est planifié deux fois en GD : coût dans h (`gd_wm6_…`) et L2 dans z
+(`gd_wm6_…_z`).
+
+| coût | seeds | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | GD coût dans h | GD L2 dans z |
+|---|---|---|---|---|---|---|---|
+| checkpoint publié, L2 (batch 128, 9 ép.) | 3 | 0.64 ± 0.01 | 0.45 ± 0.02 | 0.67 / 0.62 | 103.4 (/192) | – | **40.7 ± 1.8** |
+| `wm6_base`, L2 (λ_curv 0) | 5 | 0.71 ± 0.01 | 0.55 ± 0.01 | 0.70 / 0.65 | 65.1 (/192) | – | **36.4 ± 5.6** |
+| λ_SIGReg 0,01 | 4 | 0.72 / 0.68 | 0.58 / 0.55 | 0.74 / 0.68 ; 0.69 / 0.65 | 27.8 (/128) ; 61.5 (/192) | 27.0 ± 3.0 | 33.5 ± 8.6 |
+| λ_SIGReg 0,03 | 5 | 0.60 / 0.65 | 0.38 / 0.47 | 0.67 / 0.60 ; 0.66 / 0.63 | 46.2 ; 57.6 | 14.4 ± 4.5 | 22.0 ± 5.6 |
+| λ_SIGReg 0,09 | 3 | 0.64 / 0.71 | 0.49 / 0.59 | 0.70 / 0.63 ; 0.70 / 0.66 | 69.1 ; 63.0 | 19.3 ± 5.8 | 22.0 ± 4.2 |
+| λ_SIGReg 0,3 | 5 | 0.80 / 0.80 | 0.52 / 0.63 | 0.76 / 0.64 ; 0.76 / 0.67 | 76.5 ; 73.9 | **36.4 ± 4.4** | **36.8 ± 3.1** |
+| λ_SIGReg 1 | 5 | 0.82 / 0.83 | 0.51 / 0.64 | 0.76 / 0.64 ; 0.77 / 0.67 | 80.2 ; 77.3 | 23.6 ± 3.5 | 28.8 ± 2.9 |
+
+Lignes λ_SIGReg : diagnostic « dans h / L2 dans z » ; effective rank de h (/128) puis de z (/192).
+Moyenne ± erreur standard sur les seeds. Tableau complet : `results/cost_heads/pusht/tableau_pusht.md`.
+
+GD par seed (42 / 43 / 44 / 45 / 46, coût dans h puis L2 dans z) :
+
+| run | coût dans h | L2 dans z |
+|---|---|---|
+| `wm6_base` | – | 48 / 40 / 34 / 44 / 16 |
+| λ_SIGReg 0,01 | 30 / 18 / 30 / 30 / – | 44 / 8 / 44 / 38 / – |
+| λ_SIGReg 0,03 | 0 / 12 / 16 / 28 / 16 | 0 / 24 / 28 / 28 / 30 |
+| λ_SIGReg 0,09 | 18 / 30 / – / 10 / – | 16 / 30 / – / 20 / – |
+| λ_SIGReg 0,3 | 38 / 34 / 52 / 32 / 26 | 34 / 42 / 42 / 26 / 40 |
+| λ_SIGReg 1 | 30 / 18 / 34 / 16 / 20 | 26 / 24 / 26 / 28 / 40 |
+
+**Runs manquants** (« – ») : λ_SIGReg 0,09 seeds 44 et 46, λ_SIGReg 0,01 seed 46. Les salles 35/36
+ont redémarré le 28/11 vers 19h (11 runs tués) : les runs ont repris depuis
+`lightning_resume/last.ckpt`, sur leur machine ou, quand elle était occupée, sur une autre machine
+(checkpoint copié par `scp -3`). Les trois runs déplacés ont été tués à 00h33 dans la nuit de
+dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; ils seront complétés.
+
+#### Lecture
+
+- **Budget.** Passer de 3 à 6 époques fait monter la baseline réentraînée de 26,0 % à 36,4 % en
+  GD, près du checkpoint publié (40,7 %).
+- **Le poids SIGReg contrôle le rang de h**, de façon monotone (28 → 80/128 de λ 0,01 à 1). Le
+  diagnostic sur latents encodés suit (0,72 à λ 0,01, 0,82 à λ 1, avec un creux à 0,03–0,09).
+- **Planification.** Seul λ_SIGReg 0,3 égale `wm6_base` (36,4 % dans h, 36,8 % en L2 dans z, contre
+  36,4 %) ; seed par seed, les écarts avec la baseline vont dans les deux sens (−18 à +24 points).
+  Les autres poids font moins bien, sans tendance monotone (0,03 est le pire), et l'erreur standard
+  (3 à 9 points sur 5 seeds) est du même ordre que les écarts entre poids.
+- **Coût dans h ou L2 dans z** : sur un même world model, L2 dans z fait aussi bien ou mieux que le
+  coût dans h pour tous les poids SIGReg.
+- **Conclusion.** Avec λ_curv 0,1, le straightening joint ne dégrade pas le world model si h est
+  assez régularisé (λ_SIGReg ≥ 0,3), mais n'améliore pas la planification par rapport à la
+  baseline au même budget.
+
 ## Checkpoints
 
 - **World model gelé** : checkpoints publiés `pusht_hjepa_l2` (seeds 42/43/44), téléchargés par
@@ -207,7 +262,8 @@ pipeline sur le checkpoint de l'époque 2 de `wm_h_c1` seed 42.
   nécessite `h_jepa` dans le `PYTHONPATH`). Pour planifier avec une tête :
   `bash h_jepa/scripts/cost_heads/job.sh plan pusht_flat <seed> <chemin>/head.pt <nom>`.
 - **World models entraînés conjointement** : `checkpoints/wm_joint/<nom>/seed<s>/<nom>_object.ckpt`
-  (15 checkpoints de 93–95 Mo, non versionnés : `.gitignore`). Ils sont chargeables comme
+  (15 checkpoints `wm_*` de la série à 3 époques et 27 `wm6_*` de la série à 6 époques, 93–95 Mo
+  chacun, non versionnés : `.gitignore`). Ils sont chargeables comme
   `policy=` dans `eval.py` ; journaux d'entraînement dans `results/cost_heads/pusht/wm_runs/`.
 
 ## Reproduire

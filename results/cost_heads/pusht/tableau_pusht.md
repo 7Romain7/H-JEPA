@@ -1,4 +1,4 @@
-Push-T, 3 seeds de modèle, 939 segments de 15 pas (but à 75 pas d'env).
+Push-T, seeds de modèle 42/43/44/45/46 (42/43/44 sauf mention), 939 segments de 15 pas (but à 75 pas d'env).
 
 | coût | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | success rate CEM-300 | success rate iCEM-3000 | success rate GD |
 |---|---|---|---|---|---|---|---|
@@ -27,3 +27,14 @@ Push-T, 3 seeds de modèle, 939 segments de 15 pas (but à 75 pas d'env).
 | WM + L_curv 1 sur h, L2 dans z | 0.69 ± 0.03 | 0.65 ± 0.01 | 0.68 ± 0.01 / 0.66 ± 0.01 | 45.0 ± 4.1 (/192) | – | – | – |
 | idem, 2 époques (test postwm), coût dans h | 0.72 ± 0.00 | 0.61 ± 0.00 | 0.74 ± 0.00 / 0.68 ± 0.00 | 24.5 ± 0.0 (/128) | – | – | 10.0 ± 0.0 (1 seeds) |
 | idem, 2 époques (test postwm), L2 dans z | 0.72 ± 0.00 | 0.58 ± 0.00 | 0.71 ± 0.00 / 0.63 ± 0.00 | 49.2 ± 0.0 (/192) | – | – | – |
+| WM 6 ép., L2 (λ_curv 0) | 0.71 ± 0.01 | 0.55 ± 0.01 | 0.70 ± 0.00 / 0.65 ± 0.00 | 65.1 ± 2.7 (/192) | – | – | 36.4 ± 5.6 (5 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.01, coût dans h | 0.72 ± 0.04 | 0.58 ± 0.01 | 0.74 ± 0.02 / 0.68 ± 0.01 | 27.8 ± 0.9 (/128) | – | – | 27.0 ± 3.0 (4 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.03, coût dans h | 0.60 ± 0.05 | 0.38 ± 0.05 | 0.67 ± 0.03 / 0.60 ± 0.02 | 46.2 ± 1.9 (/128) | – | – | 14.4 ± 4.5 (5 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.09, coût dans h | 0.64 ± 0.05 | 0.49 ± 0.03 | 0.70 ± 0.01 / 0.63 ± 0.01 | 69.1 ± 0.1 (/128) | – | – | 19.3 ± 5.8 |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.3, coût dans h | 0.80 ± 0.01 | 0.52 ± 0.02 | 0.76 ± 0.01 / 0.64 ± 0.01 | 76.5 ± 0.4 (/128) | – | – | 36.4 ± 4.4 (5 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 1, coût dans h | 0.82 ± 0.01 | 0.51 ± 0.04 | 0.76 ± 0.01 / 0.64 ± 0.01 | 80.2 ± 0.4 (/128) | – | – | 23.6 ± 3.5 (5 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.01, L2 dans z | 0.68 ± 0.02 | 0.55 ± 0.02 | 0.69 ± 0.01 / 0.65 ± 0.01 | 61.5 ± 5.7 (/192) | – | – | 33.5 ± 8.6 (4 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.03, L2 dans z | 0.65 ± 0.02 | 0.47 ± 0.06 | 0.66 ± 0.02 / 0.63 ± 0.01 | 57.6 ± 6.8 (/192) | – | – | 22.0 ± 5.6 (5 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.09, L2 dans z | 0.71 ± 0.02 | 0.59 ± 0.02 | 0.70 ± 0.01 / 0.66 ± 0.01 | 63.0 ± 2.0 (/192) | – | – | 22.0 ± 4.2 |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 0.3, L2 dans z | 0.80 ± 0.01 | 0.63 ± 0.01 | 0.76 ± 0.00 / 0.67 ± 0.01 | 73.9 ± 0.8 (/192) | – | – | 36.8 ± 3.1 (5 seeds) |
+| WM 6 ép. + L_curv 0,1 sur h, SIGReg 1, L2 dans z | 0.83 ± 0.01 | 0.64 ± 0.02 | 0.77 ± 0.01 / 0.67 ± 0.01 | 77.3 ± 0.3 (/192) | – | – | 28.8 ± 2.9 (5 seeds) |
