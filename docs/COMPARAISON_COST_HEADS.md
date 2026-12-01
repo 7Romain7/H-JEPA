@@ -135,10 +135,23 @@ latents encodés d'entraînement puis évaluée sur la validation.
 | prédits à 8 pas | 0,56 | 0,92 | 0,58 | 0,96 |
 | prédits à 15 pas | négatif | 0,90 | 0,58 | 0,95 |
 
-L'état du cube se décode mal dès les latents encodés. Sur Push-T le bloc se
-décode bien à l'encodage puis l'information se perd dans le rollout au-delà de
-8 pas, alors que la position de l'agent se conserve. Le chiffre de Cube mélange
-la position et l'angle du cube, il reste à le détailler par composante.
+Ces scores sont des moyennes sur les composantes de l'objet, qui mêlent sa
+position et le cosinus et le sinus de son angle. Cette moyenne est trompeuse sur
+Cube. Le probe refait par composante avec `cost_probe.py` (seed 42, 300 épisodes
+d'entraînement) donne le détail suivant.
+
+| Latents, Cube | x | y | z | cos de l'angle | sin de l'angle |
+|---|---|---|---|---|---|
+| encodés | 0,99 | 0,99 | 0,99 | −0,21 | −0,14 |
+| prédits à 4 pas | 0,99 | 0,99 | 0,99 | −0,19 | −0,13 |
+| prédits à 15 pas | 0,98 | 0,99 | 0,99 | −0,17 | −0,13 |
+
+La position du cube se décode donc très bien, y compris des latents prédits à
+15 pas. Seul son angle ne se décode pas. Le score de 0,58 du tableau précédent
+venait de l'angle et ne doit pas être lu comme une position mal encodée. Sur
+Push-T la moyenne chute dans le rollout au-delà de 8 pas. Le même détail par
+composante y reste à faire pour savoir si la chute vient de la position du bloc
+ou de son angle.
 
 ## Ce que les deux travaux établissent ensemble
 
@@ -146,8 +159,8 @@ Le diagnostic offline de l'étape 2 ne prédit pas le succès en planning. Ce co
 tient avec deux world models, deux réglages de têtes, deux environnements et
 trois planners. `docs/COST_HEADS.md` l'explique par le fait que le Spearman le
 long de trajectoires expertes ne dit rien des états que l'optimiseur visite hors
-de ces trajectoires. Le linear probe suggère une seconde cause, l'information sur
-l'objet étant mal portée par les latents prédits.
+de ces trajectoires. Sur Cube le linear probe écarte une seconde cause possible, puisque
+la position du cube est bien portée par les latents prédits.
 
 Le coût dans le latent de niveau 2 est le seul à égaler ou dépasser le L2 sur
 Push-T dans les deux implémentations. Sur Cube il fait nettement moins bien.

@@ -33,9 +33,10 @@ Aucune tête entraînée ne bat le L2. Le diagnostic offline classe les têtes d
 un ordre que le planning ne confirme pas. Le straightening, premier au
 diagnostic, perd 18 points sur le L2 alors que GCIVL, classée sous le L2, est la
 meilleure des têtes entraînées. Le second montage (LeWM à plat, Push-T et Cube)
-aboutit aux mêmes constats. Son linear probe ajoute que l'état du cube se décode
-mal des latents (R² de 0,58) et que la position du bloc de Push-T se perd dans le
-rollout au-delà de 8 pas.
+aboutit aux mêmes constats. Son linear probe, refait composante par composante
+le 1er décembre, montre que la position du cube se décode très bien des latents
+encodés comme prédits (R² de 0,99) et que seul son angle ne se décode pas. Le
+même détail reste à faire sur Push-T.
 
 ## 3. Ce qui est gelé
 
