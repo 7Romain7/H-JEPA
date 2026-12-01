@@ -14,9 +14,14 @@ Heads:
   QRLHead       IQE quasimetric d(phi(z), phi(g)) trained with QRL (Wang et al. 2023).
   GCIVLHead     -V(z, g), V trained by goal-conditioned implicit value learning with the
                 sparse reward "goal reached" (OGBench GCIVL).
+  QueryHead     ||h(z, q) - h(g, q)||^2, h conditioned on a query q by FiLM and trained
+                contrastively on simulator-state factors (configurable cost, written from
+                our tutor's description of ConfigWM).
+  SumHead       L2 + another head, each divided by its median (combined cost).
 """
 
 import math
+import re
 
 import torch
 import torch.nn as nn
@@ -150,6 +155,60 @@ class GCIVLHead(CostHead):
         return -(v1 + v2) / 2
 
 
+class QueryHead(CostHead):
+    """Configurable cost: h(z, q) with a FiLM-conditioned MLP, q the index of a query
+    (0 object, 1 agent or arm, 2 everything). The cost uses self.query; the
+    'query<k>:<path>' spec of build_head switches it."""
+    name = 'query'
+
+    def __init__(self, in_dim=192, hidden=512, out_dim=64, n_queries=3, query=0):
+        super().__init__()
+        self.l1, self.l2 = nn.Linear(in_dim, hidden), nn.Linear(hidden, hidden)
+        self.n1, self.n2 = nn.LayerNorm(hidden), nn.LayerNorm(hidden)
+        self.out = nn.Linear(hidden, out_dim)
+        self.film = nn.Embedding(n_queries, 4 * hidden)
+        nn.init.zeros_(self.film.weight)
+        self.query = query
+
+    def encode(self, z, q):
+        if not torch.is_tensor(q):
+            q = torch.full(z.shape[:-1], int(q), device=z.device, dtype=torch.long)
+        g1, b1, g2, b2 = self.film(q).chunk(4, dim=-1)
+        x = F.gelu(self.n1(self.l1(z)) * (1 + g1) + b1)
+        x = F.gelu(self.n2(self.l2(x)) * (1 + g2) + b2)
+        return self.out(x)
+
+    def embed(self, z):
+        return self.encode(z, self.query)
+
+    def pair_cost(self, z, g):
+        return (self.encode(z, self.query) - self.encode(g, self.query)).pow(2).sum(-1)
+
+
+class SumHead(CostHead):
+    """Combined cost: L2 + inner head, each divided by its median over the first batch seen
+    (kept afterwards). The scale of a single cost does not change the plan (AdamW, then
+    argmin), but the relative scale of the two terms of a sum does."""
+    name = 'sum'
+
+    def __init__(self, inner: CostHead):
+        super().__init__()
+        self.inner = inner
+        self.register_buffer('scale', torch.zeros(2))
+
+    def embed(self, z):
+        return self.inner.embed(z)
+
+    def pair_cost(self, z, g):
+        l2 = (z - g).pow(2).sum(-1)
+        c = self.inner.pair_cost(z, g)
+        if float(self.scale[0]) == 0:
+            with torch.no_grad():
+                self.scale[0] = l2.detach().float().median()
+                self.scale[1] = c.detach().float().abs().median().clamp_min(1e-8)
+        return l2 / self.scale[0] + c / self.scale[1]
+
+
 def install_cost_head(jepa, head: CostHead):
     """Replace jepa.criterion by the head's cost, with the same window / weighting rules."""
     jepa.cost_head = head
@@ -188,7 +247,8 @@ class OnLevel2(CostHead):
 
 
 def build_head(spec: str, hjepa=None, device='cpu'):
-    """spec: 'l2', 'level2' (needs the full HJEPA), or a path to a saved head (torch.save).
+    """spec: 'l2', 'level2' (needs the full HJEPA), a path to a saved head (torch.save),
+    'sum:<path>' (L2 + that head) or 'query<k>:<path>' (a QueryHead under query k).
     A saved head with on_level2=True was trained on level-2 latents and is wrapped in OnLevel2
     (needs the full HJEPA)."""
     if spec == 'l2':
@@ -197,6 +257,13 @@ def build_head(spec: str, hjepa=None, device='cpu'):
         return Level2Head(hjepa.jepas[1])
     if spec == 'curv_head':  # projection trained jointly with the world model (level1.curv.head)
         return hjepa.jepas[0].curv_head
+    if spec.startswith('sum:'):  # L2 + the head saved at this path
+        return SumHead(build_head(spec[4:], hjepa, device))
+    m = re.match(r'query(\d+):(.+)', spec)
+    if m:  # a saved QueryHead evaluated under query <k>
+        head = build_head(m.group(2), hjepa, device)
+        head.query = int(m.group(1))
+        return head
     head = torch.load(spec, map_location=device, weights_only=False)
     if getattr(head, 'on_level2', False):
         assert hjepa is not None, 'a level-2 head needs the full HJEPA'

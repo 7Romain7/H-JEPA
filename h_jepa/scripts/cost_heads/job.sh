@@ -4,40 +4,62 @@
 #   job.sh plan <config> <seed> <cost_head> <name> planning eval (50 tasks), cost_head: l2|level2|path
 #   job.sh train <seed> <name> <train_cost_head args...>
 #   job.sh diag <seed> <name=spec>...              offline diagnostic (step 2)
+#   job.sh probe <seed>                            linear probe of the object and agent state
 #   job.sh wm / postwm ...                          joint training of a world model (see below)
 # Needs HJEPA_HOME (checkpoints, val set, eval tasks, latents, heads, results).
+# ENV (pusht, cube) and MODEL (hjepa_l2, lewm) select the environment and the frozen world
+# model; default pusht / hjepa_l2. Any other pair works under $HJEPA_HOME/<env>_<model>/.
 set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/../.."   # h_jepa/
 H=${HJEPA_HOME:?HJEPA_HOME not set}
-CKPT_DIR=$H/ckpts/pusht/pusht_hjepa_l2
-ckpt() { echo "$CKPT_DIR/seed$1/pusht_hjepa_l2_object.ckpt"; }
+ENV=${ENV:-pusht}
+MODEL=${MODEL:-hjepa_l2}
+TAG=${ENV}_${MODEL}
+# the first setup (pusht / hjepa_l2) keeps its original paths
+if [ "$TAG" = pusht_hjepa_l2 ]; then NS=$H; LAT=$H/latents/pusht_train
+else NS=$H/$TAG; LAT=$H/latents/${TAG}_train; fi
+CKPT_DIR=$H/ckpts/$ENV/$TAG
+ckpt() { echo "$CKPT_DIR/seed$1/${TAG}_object.ckpt"; }
+case $ENV in
+  pusht) TRAIN_H5=pusht_expert_train.h5; VAL_H5=pusht_expert_val.h5; GOAL_STEPS=15 ;;
+  cube)  TRAIN_H5=cube_single_expert_train.h5; VAL_H5=cube_single_expert_val.h5; GOAL_STEPS=4 ;;
+  *) echo "unknown ENV $ENV"; exit 2 ;;
+esac
 export MUJOCO_GL=${MUJOCO_GL:-egl}
 
 kind=$1; shift
 case $kind in
   encode)
+    if [ "$ENV" != pusht ]; then  # other train sets are read in place (see the README, 3.1)
+      python encode_latents.py --h5 "$H/$TRAIN_H5" --out "$LAT" --env "$ENV" \
+        --ckpt-dir "$CKPT_DIR" --seeds ${SEEDS:-42 43 44} --max-episodes "${MAX_EPISODES:-4000}"
+      exit 0
+    fi
     TMP=/tmp/$USER/pusht_train; mkdir -p "$TMP"
     if [ ! -s "$TMP/pusht_expert_train.h5" ]; then
       curl -sfL -o "$TMP/train.h5.zst" \
         https://huggingface.co/datasets/quentinll/lewm-pusht/resolve/main/pusht_expert_train.h5.zst
       unzstd -q -f --rm "$TMP/train.h5.zst" -o "$TMP/pusht_expert_train.h5"
     fi
-    python encode_latents.py --h5 "$TMP/pusht_expert_train.h5" --out "$H/latents/pusht_train" \
-      --ckpt-dir "$CKPT_DIR" --seeds 42 43 44 --max-episodes "${MAX_EPISODES:-4000}"
+    python encode_latents.py --h5 "$TMP/pusht_expert_train.h5" --out "$LAT" --env pusht \
+      --ckpt-dir "$CKPT_DIR" --seeds ${SEEDS:-42 43 44} --max-episodes "${MAX_EPISODES:-4000}"
     rm -rf "$TMP"
     ;;
   plan)
     config=$1; seed=$2; head=$3; name=$4; shift 4   # remaining args: extra Hydra overrides
     # a trained head name (heads/<name>/seed<seed>/head.pt) instead of l2 / level2 / a path
-    if [ -f "$H/heads/$head/seed$seed/head.pt" ]; then head="$H/heads/$head/seed$seed/head.pt"; fi
+    # also behind a prefix: sum:<name> (L2 + head), query<k>:<name> (query head under query k)
+    pre=""; case $head in sum:*|query[0-9]:*) pre=${head%%:*}:; head=${head#*:} ;; esac
+    if [ -f "$NS/heads/$head/seed$seed/head.pt" ]; then head="$NS/heads/$head/seed$seed/head.pt"; fi
+    head=$pre$head
     python eval.py --config-name "$config" seed="$seed" policy="$(ckpt "$seed")" \
-      ++cost_head="$head" output.dir="$H/results/plan/$name/seed$seed" "$@"
+      ++cost_head="$head" output.dir="$NS/results/plan/$name/seed$seed" "$@"
     ;;
   train)
     seed=$1; name=$2; shift 2
-    python train_cost_head.py --latents "$H/latents/pusht_train" --seed "$seed" \
-      --ckpt "$(ckpt "$seed")" --out "$H/heads/$name/seed$seed" "$@"
+    python train_cost_head.py --latents "$LAT" --seed "$seed" \
+      --ckpt "$(ckpt "$seed")" --out "$NS/heads/$name/seed$seed" "$@"
     ;;
   diag)
     # diag <seed> [tag=<tag>] <name=spec>... -> results/diag/seed<seed>[_<tag>].json
@@ -46,15 +68,16 @@ case $kind in
     if [[ "${1:-}" == tag=* ]]; then tag="_${1#tag=}"; shift; fi
     args=()
     for spec in "$@"; do args+=(--head "$spec"); done
-    python cost_diagnostic.py --ckpt-dir "$CKPT_DIR" --seed "$seed" --val-h5 "$H/pusht_expert_val.h5" \
-      --rank-latents "$H/latents/pusht_train" --out "$H/results/diag/seed$seed$tag.json" "${args[@]}"
+    python cost_diagnostic.py --ckpt-dir "$CKPT_DIR" --seed "$seed" --val-h5 "$H/$VAL_H5" \
+      --goal-steps "${GOAL_STEPS_OVERRIDE:-$GOAL_STEPS}" \
+      --rank-latents "$LAT" --out "$NS/results/diag/seed$seed$tag.json" "${args[@]}"
     ;;
   pipe)
     # pipe <seed> <name> <train args...>: train the head, diagnose it, plan with GD (pusht_flat)
     seed=$1; name=$2; shift 2
     bash "$SELF" train "$seed" "$name" "$@"
-    bash "$SELF" diag "$seed" "tag=$name" "$name=$H/heads/$name/seed$seed/head.pt"
-    bash "$SELF" plan pusht_flat "$seed" "$name" "gd_$name"
+    bash "$SELF" diag "$seed" "tag=$name" "$name=$NS/heads/$name/seed$seed/head.pt"
+    bash "$SELF" plan "${ENV}_flat" "$seed" "$name" "gd_$name"
     ;;
   wm)
     # wm <seed> <name> <cost_head l2|curv_head> <hydra overrides...>: train an H-JEPA (pusht_hjepa_l2)
@@ -114,6 +137,12 @@ case $kind in
       python eval.py --config-name pusht_flat seed="$seed" policy="$CK" \
         ++cost_head=l2 output.dir="$H/results/plan/gd_${out}_z/seed$seed"
     fi
+    ;;
+  probe)
+    # probe <seed>: linear probe of the simulator factors on encoded and predicted latents
+    seed=$1
+    python cost_probe.py --ckpt-dir "$CKPT_DIR" --seed "$seed" --env "$ENV" --latents "$LAT" \
+      --val-h5 "$H/$VAL_H5" --out "$NS/results/probe/seed$seed.json"
     ;;
   *) echo "unknown job kind $kind"; exit 2 ;;
 esac

@@ -78,7 +78,9 @@ def main():
     hjepa = load_hjepa(ckpt, dev)
     jepa1 = hjepa.jepas[0]
     f, ep_off, ep_len = read_episodes(a.val_h5)
-    z_all = encode_frames(jepa1, f['pixels'][:], dev).to(dev)
+    n_frames = int(ep_off[-1] + ep_len[-1])  # by chunks: the Cube val set is 6 GB of pixels
+    z_all = torch.cat([encode_frames(jepa1, f['pixels'][k:min(k + 8192, n_frames)], dev)
+                       for k in range(0, n_frames, 8192)]).to(dev)
     mean, std = action_stats(ckpt)
     act_all = (f['action'][:].astype(np.float32) - mean) / std
     act_all = np.nan_to_num(act_all)
