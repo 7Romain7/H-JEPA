@@ -1,0 +1,275 @@
+# Têtes de coût pour la planification latente (Push-T)
+
+Branche `cost-heads`.
+
+## Principe
+
+On part d'un world model H-JEPA **gelé** : l'encodeur et le prédicteur ne sont jamais
+réentraînés. Ce sont les checkpoints publiés `pusht_hjepa_l2`, seeds 42/43/44.
+
+**Ce qui change d'une ligne du tableau à l'autre, c'est l'espace dans lequel on mesure la
+distance au but.** La procédure de planification reste la même :
+
+1. on propose une séquence d'actions sur 15 pas ;
+2. le prédicteur de niveau 1 prédit l'état final ẑ ;
+3. on mesure la distance entre ẑ et le latent du but g ;
+4. on ajuste les actions pour réduire cette distance (descente de gradient ou CEM) ;
+5. on exécute les premières actions, puis on recommence.
+
+Par défaut, la distance est ‖ẑ − g‖² dans l'espace latent z de l'encodeur. C'est la baseline L2.
+
+**Une « tête »** est un petit réseau h posé au-dessus de l'encodeur gelé. Il envoie z vers un
+nouvel espace, et la distance devient ‖h(ẑ) − h(g)‖². On entraîne h après coup, sur les latents
+du world model gelé, avec une loss propre à chaque méthode. Pour le straightening, c'est L_curv
+(trajectoires droites dans l'espace de h) + SIGReg (contre le collapse). **Cette loss ne sert
+qu'à façonner l'espace de h : elle n'est jamais calculée pendant la planification.** En
+planification, on minimise toujours une distance au but.
+
+**Différence avec l'article Temporal Straightening.** Dans l'article, L_curv est ajoutée à
+l'entraînement du world model lui-même : l'encodeur et le prédicteur apprennent ensemble dans
+l'espace redressé. Ici, le world model est gelé, comme le demande le protocole, et on redresse
+après coup avec une tête. Le prédicteur prédit donc toujours dans l'espace z d'origine, et h
+est appliquée à ses prédictions. C'est une version post-hoc du straightening, pas la méthode
+de l'article.
+
+**Planificateur « plat ».** H-JEPA a deux niveaux. Le niveau 1 est le prédicteur pas à pas ;
+le niveau 2 est un niveau plus abstrait, qui peut fixer des sous-buts. Ici, on n'utilise pas la
+hiérarchie : toutes les lignes planifient avec le seul prédicteur de niveau 1. La ligne
+« latent niveau 2 » se sert de l'encodeur de niveau 2 uniquement comme espace de distance,
+comme une tête qu'on n'aurait pas besoin d'entraîner.
+
+Réglages communs :
+- horizon de 15 pas modèle ;
+- distance calculée sur les 2 derniers pas prédits (`cost_last_n`) ;
+- replanification toutes les 10 actions, budget de 90 actions ;
+- 50 tâches fixes `goal_offset_75_val`, but à 75 pas d'env.
+
+## Têtes
+
+| nom | coût | entraînement |
+|---|---|---|
+| L2 | ‖z − g‖² dans le latent de niveau 1 | aucun (coût natif) |
+| straight_c1_s{λ} | ‖h(z) − h(g)‖², h MLP 192→512→512→128 | 1 − cos(v_t, v_{t+1}) sur h + λ·SIGReg(h(z)), 30k pas |
+| sigreg_only | idem | SIGReg seul (contrôle) |
+| qrl (b) | IQE d(φ(z) → φ(g)), 64 composantes × 8 | QRL (Wang et al. 2023), contrainte d(s, s') ≤ 1, 100k pas |
+| gcivl (c) | −V(z, g) | GCIVL (OGBench), récompense sparse « but atteint », γ 0,99, expectile 0,9, 100k pas |
+| level2 (d) | ‖E₂(z) − E₂(g)‖², E₂ encodeur de niveau 2 d'H-JEPA | aucun (coût de `pusht_l2_project`) |
+
+Un pas = un pas modèle = 5 pas d'env. Les têtes s'entraînent sur les latents gelés de
+4 000 épisodes de `pusht_expert_train` (498k frames, `encode_latents.py`).
+
+## Diagnostic offline (étape 2)
+
+`cost_diagnostic.py`, sur `pusht_expert_val` (21 épisodes experts, held-out) : 939 segments
+de 15 pas (but = dernière frame, 75 pas d'env comme les tâches). Spearman entre c et le nombre
+de pas restants (moyenne par segment), monotonie (fraction des pas où c baisse), sur les latents
+encodés et sur les latents prédits par le prédicteur en boucle ouverte avec les actions expertes
+(historique 1, comme en planification). Effective rank (RankMe) de l'espace du coût sur 10k
+états d'entraînement.
+
+## Planification (étapes 1 et 4)
+
+- **GD** : `pusht_flat` inchangé (AdamW, 800 échantillons × 90 pas), le planificateur de l'article.
+- **CEM-300** : `pusht_flat_cem`, réglage par défaut de LeWM (300 échantillons, 30 élites, 30 itérations).
+- **iCEM-3000** : `pusht_flat_icem`, CEM avec momentum 0,5 et 30 élites conservées,
+  3000 échantillons × 60 itérations (calcul comparable au GD).
+
+## Résultats
+
+Push-T, 3 seeds de modèle, 939 segments de 15 pas (but à 75 pas d'env).
+
+| coût | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | success rate CEM-300 | success rate iCEM-3000 | success rate GD |
+|---|---|---|---|---|---|---|---|
+| L2 (latent niveau 1) | 0.64 ± 0.01 | 0.45 ± 0.02 | 0.67 ± 0.00 / 0.62 ± 0.01 | 103.4 ± 0.9 (/192) | 10.0 ± 1.2 | 16.7 ± 1.3 | 40.7 ± 1.8 |
+| latent niveau 2 H-JEPA (d) | 0.69 ± 0.01 | 0.55 ± 0.01 | 0.70 ± 0.00 / 0.65 ± 0.00 | 86.4 ± 0.3 (/192) | **12.7 ± 3.5** | **23.3 ± 4.1** | **43.3 ± 2.7** |
+| straight_c1_s0 | 0.67 ± 0.06 | 0.57 ± 0.03 | 0.71 ± 0.03 / 0.68 ± 0.01 | 2.0 ± 0.0 (/128) | – | – | 0.7 ± 0.7 |
+| straight_c1_s0.001 | 0.74 ± 0.01 | 0.64 ± 0.02 | 0.75 ± 0.01 / **0.70 ± 0.01** | 16.6 ± 0.3 (/128) | 12.0 ± 2.3 | 16.0 ± 2.3 | 22.7 ± 2.4 |
+| straight_c1_s0.01 | 0.67 ± 0.00 | 0.46 ± 0.01 | 0.67 ± 0.01 / 0.61 ± 0.01 | 66.9 ± 0.5 (/128) | – | – | 28.7 ± 2.7 |
+| straight_c1_s0.1 | 0.56 ± 0.02 | 0.29 ± 0.01 | 0.66 ± 0.00 / 0.58 ± 0.00 | 125.9 ± 0.1 (/128) | – | – | 21.3 ± 1.8 |
+| straight_c1_s1 | 0.44 ± 0.02 | 0.22 ± 0.02 | 0.61 ± 0.01 / 0.55 ± 0.00 | 127.2 ± 0.0 (/128) | – | – | – |
+| SIGReg seul (contrôle) | 0.36 ± 0.01 | 0.20 ± 0.02 | 0.59 ± 0.00 / 0.55 ± 0.00 | 127.3 ± 0.0 (/128) | – | – | – |
+| QRL (b) | 0.83 ± 0.00 | 0.46 ± 0.02 | 0.76 ± 0.00 / 0.63 ± 0.01 | 9.0 ± 0.5 (/512) | – | – | 6.7 ± 0.7 |
+| GCIVL (c) | 0.88 ± 0.00 | 0.33 ± 0.03 | **0.79 ± 0.00** / 0.62 ± 0.01 | – | – | – | 33.3 ± 2.7 |
+| niveau 2 + straight_c1_s0.001 (2 seeds) | 0.76 ± 0.00 | **0.66 ± 0.01** | 0.77 ± 0.00 / 0.69 ± 0.00 | 16.4 ± 0.3 (/128) | – | – | 29.0 ± 3.0 |
+| niveau 2 + straight_c1_s0.01 | 0.66 ± 0.01 | 0.46 ± 0.02 | 0.67 ± 0.00 / 0.60 ± 0.01 | 66.0 ± 0.6 (/128) | – | – | 26.7 ± 2.4 |
+| niveau 2 + straight_c1_s0.1 | 0.57 ± 0.01 | 0.29 ± 0.00 | 0.65 ± 0.00 / 0.58 ± 0.00 | 125.2 ± 0.1 (/128) | – | – | 23.3 ± 1.3 |
+| niveau 2 + SIGReg seul (contrôle) | 0.39 ± 0.00 | 0.20 ± 0.01 | 0.60 ± 0.00 / 0.55 ± 0.00 | 127.2 ± 0.0 (/128) | – | – | 18.7 ± 2.4 |
+| niveau 2 + QRL (b) | 0.83 ± 0.01 | 0.50 ± 0.03 | 0.76 ± 0.00 / 0.64 ± 0.01 | 8.5 ± 0.2 (/512) | – | – | 10.0 ± 1.2 |
+| niveau 2 + GCIVL (c) | **0.89 ± 0.00** | 0.33 ± 0.02 | **0.79 ± 0.00** / 0.61 ± 0.00 | – | – | – | 28.7 ± 2.9 |
+
+En gras : meilleur résultat de chaque colonne. En CEM-300, l'écart avec straight_c1_s0.001
+(12,0) est dans le bruit. Pas de gras pour l'effective rank : ce n'est pas un score à maximiser,
+seulement un indicateur de collapse (un rang très bas signale un collapse).
+Lignes `straight_c1_s{λ}` : straightening (poids 1) + SIGReg de poids λ.
+Lignes « niveau 2 + … » : même tête, entraînée sur les latents de niveau 2 E₂(z) au lieu de z
+(coût ‖h(E₂(ẑ)) − h(E₂(g))‖²). « niveau 2 + straight_c1_s0.001 » : 2 seeds (42, 43), le job de la
+seed 44 est mort pendant l'entraînement (machine injoignable). « – » = non évalué :
+seules les 2 meilleures têtes au diagnostic non effondrées (straight_c1_s0.001, level2) passent en
+CEM (étape 4) ; les GD des autres têtes straightening sont des contrôles ajoutés.
+
+### Lecture
+
+- **Collapse.** Sans SIGReg, la tête straightening tombe à un effective rank de 2/128 ; en
+  planification GD elle s'effondre aussi (0,7 %). SIGReg l'évite ; SIGReg seul est le pire coût
+  au diagnostic, le gain de classement vient donc du straightening.
+- **Diagnostic ≠ planification.** straight_c1_s0.001 a le meilleur Spearman sur latents prédits
+  (0,64) mais planifie moins bien que L2 en GD (22,7 % contre 40,7 %). Les variantes de rang plus
+  élevé (λ 0,01 : 28,7 % ; λ 0,1 : 21,3 %) ne rattrapent pas L2. Le Spearman le long de
+  trajectoires expertes ne mesure pas si le coût sépare des états hors de ces trajectoires, que
+  l'optimiseur visite.
+- **Latent de niveau 2 (d)** : meilleur coût en planification avec les trois planificateurs
+  (43,3 % en GD, 23,3 % en iCEM), et 2ᵉ au diagnostic sur latents prédits parmi les têtes non
+  effondrées (0,55).
+- **QRL / GCIVL** : excellents sur latents encodés (0,83 / 0,88), beaucoup moins sur latents
+  prédits (0,46 / 0,33). En GD pourtant, GCIVL (33,3 %) planifie mieux que toutes les têtes
+  straightening, alors que QRL s'effondre (6,7 %) avec un Spearman prédit équivalent à celui de L2 :
+  le diagnostic ne prédit pas le classement en planification.
+- **Têtes sur le niveau 2.** Entraîner les têtes sur E₂(z) plutôt que z ne change presque rien au
+  diagnostic (straightening λ 0,001 : 0,66 contre 0,64 sur latents prédits). En GD, cela aide un peu
+  le straightening (29,0 % contre 22,7 %) et QRL (10,0 % contre 6,7 %), dégrade un peu GCIVL (28,7 %
+  contre 33,3 %). Aucune tête ne bat le latent de niveau 2 seul (43,3 %) ni même L2 (40,7 %) : la
+  distance brute dans l'espace du world model reste le meilleur coût.
+- **CEM.** Sur ce problème (horizon 15 × 10 dimensions d'action), le CEM optimise bien moins que
+  le GD : coût prédit médian atteint sur 16 segments val 380 (CEM-300) et 274 (iCEM-3000), contre
+  47 (GD) et 258 (actions expertes) (`debug_solvers.py`). iCEM et GD classent les trois coûts
+  évalués dans le même ordre (niveau 2 > L2 ≥ straightening) ; en CEM-300 les écarts sont dans
+  le bruit.
+
+## Entraînement joint
+
+Ici le world model n'est plus gelé : L_curv = 1 − cos(v_t, v_{t+1}) est ajoutée à la perte
+d'entraînement de H-JEPA (`level1.curv.weight` = λ_curv), soit directement sur z (`wm_z_*`, coût
+de planification L2 dans z), soit sur une tête h entraînée conjointement avec SIGReg
+(`level1.curv.head=true`, `wm_h_*`, coût de planification ‖h(ẑ) − h(g)‖², `cost_head=curv_head`).
+λ_curv ∈ {0 (`wm_base`), 0,1, 1}, seeds 42/43/44, config `pusht_hjepa_l2`.
+Le SIGReg de la tête h a un poids fixe de 0,09 (`level1.curv.head_sigreg_weight`, le même que le
+SIGReg du world model sur z), non multiplié par λ_curv : la perte ajoutée est
+λ_curv · L_curv(h(z)) + 0,09 · SIGReg(h(z)), soit un rapport straightening / SIGReg de ≈ 1,1
+(λ_curv 0,1) et ≈ 11 (λ_curv 1).
+
+**Budget réduit** : batch 64 et 3 époques (79 755 pas), contre la config par défaut (batch 128, 9 époques) des
+checkpoints publiés. Le batch 128 ne tenait pas en mémoire GPU sur les machines du cluster (fuite
+par cycle de références, corrigée depuis par un `gc.collect()` périodique), et 3 époques tiennent en
+une soirée. Les entraînements ont été coupés par le nettoyage quotidien de la DSI (≈ 00h30) et
+repris le lendemain depuis `lightning_resume/last.ckpt`, parfois sur une autre machine. La
+comparaison juste est donc avec `wm_base` (même budget, λ_curv 0), pas avec le checkpoint publié.
+
+| coût | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | success rate GD |
+|---|---|---|---|---|---|
+| checkpoint publié, L2 (référence) | 0.64 ± 0.01 | 0.45 ± 0.02 | 0.67 ± 0.00 / 0.62 ± 0.01 | 103.4 ± 0.9 (/192) | **40.7 ± 1.8** |
+| WM réentraîné, L2 (λ_curv 0) | 0.67 ± 0.02 | 0.52 ± 0.03 | 0.67 ± 0.01 / 0.64 ± 0.01 | 59.8 ± 1.0 (/192) | **26.0 ± 5.3** |
+| WM + L_curv 0,1 sur z, L2 | 0.61 ± 0.05 | 0.49 ± 0.07 | 0.65 ± 0.03 / 0.62 ± 0.02 | 42.2 ± 2.0 (/192) | 11.3 ± 5.7 |
+| WM + L_curv 1 sur z, L2 | 0.69 ± 0.02 | -0.01 ± 0.50 | 0.46 ± 0.23 / 0.41 ± 0.20 | 10.6 ± 6.1 (/192) | 0.0 ± 0.0 (2 seeds) ¹ |
+| WM + L_curv 0,1 sur h, coût dans h | 0.72 ± 0.01 | 0.50 ± 0.01 | 0.72 ± 0.01 / 0.64 ± 0.01 | 67.5 ± 0.2 (/128) | 25.3 ± 7.7 |
+| WM + L_curv 0,1 sur h, L2 dans z | **0.76 ± 0.01** | 0.61 ± 0.02 | 0.73 ± 0.00 / 0.67 ± 0.00 | 64.8 ± 0.8 (/192) | – |
+| WM + L_curv 1 sur h, coût dans h | 0.72 ± 0.01 | **0.65 ± 0.01** | **0.74 ± 0.01** / **0.69 ± 0.00** | 24.3 ± 0.2 (/128) | 5.3 ± 2.4 |
+| WM + L_curv 1 sur h, L2 dans z | 0.69 ± 0.03 | **0.65 ± 0.01** | 0.68 ± 0.01 / 0.66 ± 0.01 | 45.0 ± 4.1 (/192) | – |
+| idem après 2 époques (seed 42), coût dans h | 0.72 | 0.61 | 0.74 / 0.68 | 24.5 (/128) | 10.0 |
+| idem après 2 époques (seed 42), L2 dans z | 0.72 | 0.58 | 0.71 / 0.63 | 49.2 (/192) | – |
+
+GD par seed (42 / 43 / 44) : `wm_base` 28 / 16 / 34 ; z λ 0,1 : 16 / 0 / 18 ; z λ 1 : – / 0 / 0 ;
+h λ 0,1 : 14 / 40 / 22 ; h λ 1 : 10 / 2 / 4.
+¹ La planification de z λ 1 seed 42 a été coupée par un redémarrage des machines (22h41) après
+40 tâches sur 50 : 1 succès sur 40 (2,5 %), non compté dans la moyenne. « – » = non évalué (les
+variantes h planifient avec le coût dans h). Les lignes « 2 époques » viennent d'un test du
+pipeline sur le checkpoint de l'époque 2 de `wm_h_c1` seed 42.
+
+### Lecture
+
+- **Budget.** À budget réduit, la baseline réentraînée planifie nettement moins bien que le
+  checkpoint publié (26,0 % contre 40,7 % en GD), alors que son diagnostic est un peu meilleur
+  (Spearman prédit 0,52 contre 0,45) : encore un cas où le diagnostic ne prédit pas la planification.
+- **L_curv sur z dégrade le world model.** λ 0,1 réduit le rang (42 contre 60) et la
+  planification (11,3 %) ; λ 1 effondre l'espace latent (rang 1,0 sur la seed 43, Spearman prédit
+  −1,0, i.e. le prédicteur a perdu l'information utile) et la planification (≈ 0 %).
+- **L_curv sur une tête h avec SIGReg protège z.** Le rang de z reste à 45–65 et le diagnostic
+  s'améliore sur toutes les colonnes (meilleur Spearman encodé et prédit de toute l'étude sur un
+  world model réentraîné). Avec λ 0,1, la planification dans h égale `wm_base` (25,3 % contre
+  26,0 %, dans le bruit) ; avec λ 1, h a un rang de 24/128 et la planification s'effondre (5,3 %),
+  comme la tête straightening gelée (λ SIGReg 0,001 : rang 17, 22,7 %).
+- **Rapport straightening / SIGReg.** À rapport comparable (≈ 11 pour `wm_h_c1`, 10 pour la tête
+  gelée `straight_c1_s0.1`), h s'effondre bien plus en entraînement joint (rang 24 contre 126/128).
+  Hypothèse : z bouge aussi et se plie au straightening. Un seul poids SIGReg a été testé ici.
+- **Conclusion.** L'entraînement joint ne bat pas le coût L2 du world model réentraîné au même
+  budget, et aucune variante n'approche le checkpoint publié. Un coût plus « droit » le long des
+  trajectoires expertes n'aide pas l'optimiseur GD. Non testé : la planification L2 dans z pour les
+  variantes h (le world model de `wm_h_c0.1` a le meilleur diagnostic L2 de cette section), et le
+  budget complet (batch 128, 9 époques).
+
+### Entraînement joint, 6 époques : poids SIGReg de h
+
+Pour séparer l'effet du straightening de celui du poids SIGReg de la tête h, λ_curv est fixé à 0,1
+(sur h) et le poids SIGReg de h varie : λ_SIGReg ∈ {0,01 ; 0,03 ; 0,09 ; 0,3 ; 1}
+(`level1.curv.head_sigreg_weight`), soit un rapport straightening / SIGReg de 10 à 0,1. Référence au
+même budget : `wm6_base` (λ_curv 0). Batch 64, **6 époques** (159 510 pas), seeds 42 à 46. Chaque
+world model avec tête est planifié deux fois en GD : coût dans h (`gd_wm6_…`) et L2 dans z
+(`gd_wm6_…_z`).
+
+| coût | seeds | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | GD coût dans h | GD L2 dans z |
+|---|---|---|---|---|---|---|---|
+| checkpoint publié, L2 (batch 128, 9 ép.) | 3 | 0.64 ± 0.01 | 0.45 ± 0.02 | 0.67 / 0.62 | 103.4 (/192) | – | **40.7 ± 1.8** |
+| `wm6_base`, L2 (λ_curv 0) | 5 | 0.71 ± 0.01 | 0.55 ± 0.01 | 0.70 / 0.65 | 65.1 (/192) | – | **36.4 ± 5.6** |
+| λ_SIGReg 0,01 | 4 | 0.72 / 0.68 | 0.58 / 0.55 | 0.74 / 0.68 ; 0.69 / 0.65 | 27.8 (/128) ; 61.5 (/192) | 27.0 ± 3.0 | 33.5 ± 8.6 |
+| λ_SIGReg 0,03 | 5 | 0.60 / 0.65 | 0.38 / 0.47 | 0.67 / 0.60 ; 0.66 / 0.63 | 46.2 ; 57.6 | 14.4 ± 4.5 | 22.0 ± 5.6 |
+| λ_SIGReg 0,09 | 3 | 0.64 / 0.71 | 0.49 / 0.59 | 0.70 / 0.63 ; 0.70 / 0.66 | 69.1 ; 63.0 | 19.3 ± 5.8 | 22.0 ± 4.2 |
+| λ_SIGReg 0,3 | 5 | 0.80 / 0.80 | 0.52 / 0.63 | 0.76 / 0.64 ; 0.76 / 0.67 | 76.5 ; 73.9 | **36.4 ± 4.4** | **36.8 ± 3.1** |
+| λ_SIGReg 1 | 5 | 0.82 / 0.83 | 0.51 / 0.64 | 0.76 / 0.64 ; 0.77 / 0.67 | 80.2 ; 77.3 | 23.6 ± 3.5 | 28.8 ± 2.9 |
+
+Lignes λ_SIGReg : diagnostic « dans h / L2 dans z » ; effective rank de h (/128) puis de z (/192).
+Moyenne ± erreur standard sur les seeds. Tableau complet : `results/cost_heads/pusht/tableau_pusht.md`.
+
+GD par seed (42 / 43 / 44 / 45 / 46, coût dans h puis L2 dans z) :
+
+| run | coût dans h | L2 dans z |
+|---|---|---|
+| `wm6_base` | – | 48 / 40 / 34 / 44 / 16 |
+| λ_SIGReg 0,01 | 30 / 18 / 30 / 30 / – | 44 / 8 / 44 / 38 / – |
+| λ_SIGReg 0,03 | 0 / 12 / 16 / 28 / 16 | 0 / 24 / 28 / 28 / 30 |
+| λ_SIGReg 0,09 | 18 / 30 / – / 10 / – | 16 / 30 / – / 20 / – |
+| λ_SIGReg 0,3 | 38 / 34 / 52 / 32 / 26 | 34 / 42 / 42 / 26 / 40 |
+| λ_SIGReg 1 | 30 / 18 / 34 / 16 / 20 | 26 / 24 / 26 / 28 / 40 |
+
+**Runs manquants** (« – ») : λ_SIGReg 0,09 seeds 44 et 46, λ_SIGReg 0,01 seed 46. Les salles 35/36
+ont redémarré le 28/11 vers 19h (11 runs tués) : les runs ont repris depuis
+`lightning_resume/last.ckpt`, sur leur machine ou, quand elle était occupée, sur une autre machine
+(checkpoint copié par `scp -3`). Les trois runs déplacés ont été tués à 00h33 dans la nuit de
+dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; ils seront complétés.
+
+#### Lecture
+
+- **Budget.** Passer de 3 à 6 époques fait monter la baseline réentraînée de 26,0 % à 36,4 % en
+  GD, près du checkpoint publié (40,7 %).
+- **Le poids SIGReg contrôle le rang de h**, de façon monotone (28 → 80/128 de λ 0,01 à 1). Le
+  diagnostic sur latents encodés suit (0,72 à λ 0,01, 0,82 à λ 1, avec un creux à 0,03–0,09).
+- **Planification.** Seul λ_SIGReg 0,3 égale `wm6_base` (36,4 % dans h, 36,8 % en L2 dans z, contre
+  36,4 %) ; seed par seed, les écarts avec la baseline vont dans les deux sens (−18 à +24 points).
+  Les autres poids font moins bien, sans tendance monotone (0,03 est le pire), et l'erreur standard
+  (3 à 9 points sur 5 seeds) est du même ordre que les écarts entre poids.
+- **Coût dans h ou L2 dans z** : sur un même world model, L2 dans z fait aussi bien ou mieux que le
+  coût dans h pour tous les poids SIGReg.
+- **Conclusion.** Avec λ_curv 0,1, le straightening joint ne dégrade pas le world model si h est
+  assez régularisé (λ_SIGReg ≥ 0,3), mais n'améliore pas la planification par rapport à la
+  baseline au même budget.
+
+## Checkpoints
+
+- **World model gelé** : checkpoints publiés `pusht_hjepa_l2` (seeds 42/43/44), téléchargés par
+  `hjepa_setup.sh` (non versionnés ici).
+- **Têtes entraînées** : `checkpoints/cost_heads/pusht/<tête>/seed<s>/` (24 têtes, 54 Mo), avec
+  `head.pt` (module complet, `torch.save`), `args.json` (hyperparamètres) et `metrics.jsonl`
+  (pertes et effective rank pendant l'entraînement). La seed de la tête = la seed du world model
+  dont elle utilise les latents. Chargement : `build_head('<chemin>/head.pt')` (`h_jepa/cost_heads.py`,
+  nécessite `h_jepa` dans le `PYTHONPATH`). Pour planifier avec une tête :
+  `bash h_jepa/scripts/cost_heads/job.sh plan pusht_flat <seed> <chemin>/head.pt <nom>`.
+- **World models entraînés conjointement** : `checkpoints/wm_joint/<nom>/seed<s>/<nom>_object.ckpt`
+  (15 checkpoints `wm_*` de la série à 3 époques et 27 `wm6_*` de la série à 6 époques, 93–95 Mo
+  chacun, non versionnés : `.gitignore`). Ils sont chargeables comme
+  `policy=` dans `eval.py` ; journaux d'entraînement dans `results/cost_heads/pusht/wm_runs/`.
+
+## Reproduire
+
+```bash
+bash h_jepa/scripts/cost_heads/hjepa_setup.sh          # env + checkpoints + tâches (cluster)
+python h_jepa/scripts/cost_heads/make_jobs_ch.py A|B|C|D|E|F|G  # listes de jobs (x-cluster/cluster.py)
+python h_jepa/scripts/cost_heads/aggregate_ch.py $HJEPA_HOME/results
+```
