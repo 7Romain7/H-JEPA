@@ -9,8 +9,8 @@ que chacun apporte que l'autre n'a pas.
 | | Implémentation A | Implémentation B |
 |---|---|---|
 | Auteur | Reddimolk | Romain |
-| Code | `h_jepa/cost_heads.py`, `train_cost_head.py`, `cost_diagnostic.py` | dossier `psc/` |
-| Compte rendu | `docs/COST_HEADS.md` | ce document, `psc/README.md` |
+| Code | `h_jepa/cost_heads.py`, `train_cost_head.py`, `cost_diagnostic.py` | ancien dossier `psc/` (commit `16dde15`) |
+| Compte rendu | `docs/COST_HEADS.md` | `docs/COST_HEADS_LEWM.md` |
 | Résultats bruts | `results/cost_heads/` | `results/cost_heads_lewm/` |
 
 Les chiffres de A sont recopiés de `docs/COST_HEADS.md`. Ceux de B viennent de
@@ -157,10 +157,9 @@ Push-T dans les deux implémentations. Sur Cube il fait nettement moins bien.
 1. Choisir un seul world model gelé pour la suite. LeWM à plat et le niveau 1 de
    H-JEPA donnent des baselines proches sur Push-T. Les têtes ne sont en revanche
    pas transférables de l'un à l'autre.
-2. Fusionner le code. `cost_heads.py` est plus général, avec une interface
-   `pair_cost` commune et une intégration dans `planning_eval.py`. Le dossier
-   `psc/` contient ce qui lui manque, à savoir le support de Cube, la tête 3e, le
-   probe et la comparaison tâche par tâche.
+2. Refaire les lignes de B avec le code commun. Le support de Cube, la tête 3e,
+   le probe et la comparaison tâche par tâche ont été portés dans `h_jepa/` le
+   1er décembre 2026. Les chiffres de B viennent encore de l'ancien code.
 3. La remise à l'échelle du coût faite par B est sans effet et peut être
    abandonnée. Le planner utilise AdamW puis garde le candidat de coût minimal,
    si bien qu'une constante positive devant le coût ne change pas le plan.

@@ -11,17 +11,19 @@ latent prédit et le latent du but.
 |---|---|
 | [`docs/CADRE_COMMUN.md`](docs/CADRE_COMMUN.md) | ce qui est gelé, ce qu'une tête de coût a le droit de faire, l'échelle d'évaluation, les arms à répartir |
 | [`docs/COST_HEADS.md`](docs/COST_HEADS.md) | têtes de coût sur le niveau 1 d'un H-JEPA à deux niveaux, Push-T, planners GD, CEM et iCEM |
-| [`psc/README.md`](psc/README.md) | les mêmes têtes sur LeWM à plat, Push-T et OGBench Cube, avec une tête à query et un linear probe |
+| [`docs/COST_HEADS_LEWM.md`](docs/COST_HEADS_LEWM.md) | les mêmes têtes sur LeWM à plat, Push-T et OGBench Cube, avec une tête à query et un linear probe |
 | [`docs/COMPARAISON_COST_HEADS.md`](docs/COMPARAISON_COST_HEADS.md) | les deux montages côte à côte |
 
 ## Où est quoi
 
 | Chemin | Contenu |
 |---|---|
-| `h_jepa/cost_heads.py`, `train_cost_head.py`, `cost_diagnostic.py` | code des têtes du premier montage, branché dans `planning_eval.py` par l'option `++cost_head=` |
-| `h_jepa/scripts/cost_heads/` | lancement des jobs, tableau des résultats, comparaison tâche par tâche (`paired_table.py`) |
+| `h_jepa/cost_heads.py` | les têtes de coût, branchées dans `planning_eval.py` par l'option `++cost_head=` |
+| `h_jepa/encode_latents.py`, `train_cost_head.py` | cache des latents gelés et entraînement des têtes |
+| `h_jepa/cost_diagnostic.py`, `cost_probe.py` | diagnostic offline et linear probe |
+| `h_jepa/scripts/cost_heads/job.sh` | point d'entrée de tous les jobs, pour un environnement `ENV` et un world model `MODEL` |
+| `h_jepa/scripts/cost_heads/paired_table.py` | tableau de planning avec les tâches gagnées et perdues face à la baseline |
 | `stable_worldmodel/solver/cem.py` | planner CEM ajouté par nous |
-| `psc/` | code du second montage |
 | `results/cost_heads/<env>/` | résultats sur le niveau 1 de `<env>_hjepa_l2` |
 | `results/cost_heads_lewm/<env>/` | résultats sur LeWM à plat |
 | `checkpoints/cost_heads/` | têtes entraînées du premier montage |
@@ -41,9 +43,9 @@ diagnostic offline demandé par le tuteur classe les têtes dans un ordre que le
 planning ne confirme pas, constat commun aux deux montages. Le détail et les
 chiffres sont dans les documents ci-dessus.
 
-Le code des deux montages n'est pas encore unifié. Le support de Cube, la tête
-à query et le linear probe n'existent que dans `psc/`, le CEM et l'intégration à
-`planning_eval.py` que dans `h_jepa/`.
+Le code est commun aux deux montages depuis le 1er décembre 2026. Les résultats
+du second montage ont en revanche été obtenus avec l'ancien dossier `psc/`,
+retiré depuis. Ils n'ont pas encore été refaits avec le code actuel.
 
 ## Règles du dépôt
 
