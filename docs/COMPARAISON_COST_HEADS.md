@@ -1,6 +1,6 @@
 # Têtes de coût : comparaison des deux implémentations
 
-Branche `cost-heads-romain`, construite sur `cost-heads`.
+État au 1er décembre 2026.
 
 Deux d'entre nous ont suivi le même protocole du tuteur sans se concerter. Ce
 document met les deux travaux côte à côte pour repérer ce qui se recoupe et ce
@@ -11,10 +11,10 @@ que chacun apporte que l'autre n'a pas.
 | Auteur | Reddimolk | Romain |
 | Code | `h_jepa/cost_heads.py`, `train_cost_head.py`, `cost_diagnostic.py` | dossier `psc/` |
 | Compte rendu | `docs/COST_HEADS.md` | ce document, `psc/README.md` |
-| Résultats bruts | `checkpoints/cost_heads/` | `psc/results/` |
+| Résultats bruts | `results/cost_heads/` | `results/cost_heads_lewm/` |
 
 Les chiffres de A sont recopiés de `docs/COST_HEADS.md`. Ceux de B viennent de
-`psc/results/`. Tous sont des moyennes sur les seeds 42, 43 et 44 du world model,
+`results/cost_heads_lewm/`. Tous sont des moyennes sur les seeds 42, 43 et 44 du world model,
 suivies de l'erreur standard quand elle est donnée.
 
 ## Ce qui diffère dans le montage
@@ -81,17 +81,20 @@ Success rate en pourcentage, 50 tâches par seed.
 | straightening, SIGReg 0,01 | 28,7 ± 2,7 | |
 | straightening, SIGReg 0,1 | 21,3 ± 1,8 | |
 | corde, SIGReg 0,01 | | 33,3 ± 4,8 |
-| QRL | | 8,7 ± 1,8 |
+| QRL | 6,7 ± 0,7 | 8,7 ± 1,8 |
+| GCIVL | 33,3 ± 2,7 | 39,3 ± 5,2 |
+| tête à query, query bloc | | 20,0 ± 3,5 |
+| tête à query, query agent | | 6,7 ± 1,8 |
 
 Les deux lignes L2 ne mesurent pas le même world model, puisque A gèle le
 niveau 1 d'un H-JEPA à deux niveaux quand B gèle LeWM. La ligne 3d est en
 revanche la même expérience lancée par deux chemins différents, dont les
 résultats s'accordent.
 
-Aucune tête entraînée ne bat le L2 dans l'une ou l'autre implémentation. La
-variante « corde » de B est celle qui s'en approche le plus. Elle gagne 30 couples
-(tâche, seed) sur 150 face au L2 et en perd 37, ce qui montre qu'elle ne réussit
-pas les mêmes tâches.
+Aucune tête entraînée ne bat le L2 dans l'une ou l'autre implémentation. GCIVL
+est la meilleure tête entraînée des deux côtés. Elle égale le L2 dans B, où elle
+gagne 35 couples (tâche, seed) sur 150 pour 33 perdus. Dans A elle reste 7 points
+dessous. QRL s'effondre des deux côtés.
 
 A a aussi évalué CEM-300 et iCEM-3000, ce que B n'a pas fait. Le classement des
 coûts y reste celui du GD alors que le CEM optimise beaucoup moins bien le coût
@@ -104,19 +107,21 @@ Diagnostic à 4 pas latents du goal, qui est la distance des tâches sur Cube.
 | Coût | Spearman prédit | Monotonicité prédit | Success rate GD |
 |---|---|---|---|
 | L2 | 0,83 | 0,90 | 26,7 ± 0,7 |
-| straightening consécutif, SIGReg 0,01 | 0,86 | 0,92 | |
+| straightening consécutif, SIGReg 0,01 | 0,86 | 0,92 | 6,0 ± 0,0 |
 | corde, SIGReg 0,01 | 0,85 | 0,92 | 8,0 ± 2,0 |
 | SIGReg seul | 0,82 | 0,89 | |
 | QRL | 0,83 | 0,91 | 12,7 ± 2,7 |
-| GCIVL | 0,76 | 0,86 | |
+| GCIVL | 0,76 | 0,86 | 11,3 ± 0,7 |
 | L2 dans le latent de niveau 2 (3d) | | | 14,0 ± 1,2 |
-| ConfigWM, query cube | 0,67 | 0,80 | |
-| ConfigWM, query bras | 0,51 | 0,70 | |
-| ConfigWM, contrôle sans query | 0,57 | 0,74 | |
+| ConfigWM, query cube | 0,67 | 0,80 | 24,7 ± 1,8 |
+| ConfigWM, query bras | 0,51 | 0,70 | 21,3 ± 1,8 |
+| ConfigWM, contrôle sans query | 0,57 | 0,74 | 18,7 ± 6,8 |
 
 Sur Cube l'écart entre diagnostic et planning est encore plus net que sur Push-T.
-Les deux têtes passées en planning égalaient ou dépassaient le L2 au diagnostic
-et tombent à moins de la moitié de son success rate.
+Le straightening et QRL égalaient ou dépassaient le L2 au diagnostic puis
+tombent à moins de la moitié de son success rate. La tête à query, dernière au
+diagnostic, est la seule qui approche le L2 en planning. Le L2 natif du niveau 1
+de `cube_hjepa_l2` donne 24,7 ± 2,9 %.
 
 ## Linear probe : ce que seule B a mesuré
 

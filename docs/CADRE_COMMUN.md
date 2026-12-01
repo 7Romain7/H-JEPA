@@ -4,8 +4,8 @@ Version 1, proposition du 24 novembre 2026. Tant que l'équipe ne l'a pas valid�
 chaque ligne du tableau de la section 9 reste ouverte.
 
 Le premier tour a été fait deux fois, dans deux montages différents (voir
-`docs/COST_HEADS.md` et `docs/COMPARAISON_COST_HEADS.md` sur les branches
-`cost-heads` et `cost-heads-romain`). Ce mémo fixe ce qui doit être identique
+`docs/COST_HEADS.md`, `psc/README.md` et `docs/COMPARAISON_COST_HEADS.md`). Ce
+mémo fixe ce qui doit être identique
 pour tout le monde afin que chaque binôme travaille sur un arm sans que les
 résultats cessent d'être comparables.
 
@@ -169,10 +169,13 @@ un diagnostic fiable, sujet devenu le résultat principal du premier tour.
 
 ## 10. À faire avant de se séparer
 
-1. Fusionner `cost-heads` dans `main` et poser l'étiquette `cadre-v1`.
+1. Poser l'étiquette `cadre-v1` une fois ce mémo validé. Les branches
+   `cost-heads` et `cost-heads-romain` ont été fusionnées dans `main` le
+   1er décembre 2026.
 2. Rendre `job.sh`, `encode_latents.py` et `cost_diagnostic.py` indépendants de
    Push-T, puis refaire la baseline et le latent de niveau 2 sur Cube.
 3. Produire les tâches de développement des deux environnements.
-4. Ajouter à `aggregate_ch.py` les colonnes « Signal » et « Gagnés et perdus ».
+4. Ajouter à `aggregate_ch.py` la colonne « Signal ». Les couples gagnés et
+   perdus sortent déjà de `paired_table.py`.
 5. Porter depuis `psc/` la tête à query, le linear probe et la variante
    « corde » du straightening.

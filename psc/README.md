@@ -1,14 +1,15 @@
 # psc : têtes de coût sur LeWM à plat, Push-T et Cube
 
-Seconde implémentation du protocole du tuteur, écrite sans connaître celle de la
-branche `cost-heads`. La comparaison des deux se trouve dans
+Second montage du protocole du tuteur, écrit sans connaître celui de
+`h_jepa/cost_heads.py`. La comparaison des deux est dans
 [`docs/COMPARAISON_COST_HEADS.md`](../docs/COMPARAISON_COST_HEADS.md).
 
 ## Ce qu'on a repris du dépôt
 
 Les checkpoints LeWM publiés (`<env>_lewm`, seeds 42, 43 et 44), les 50 tâches
 fixes de chaque environnement, le planner à gradient des configs `<env>_flat` et
-la classe `SIGReg` de `h_jepa/loss.py`. Aucun fichier du dépôt n'est modifié.
+la classe `SIGReg` de `h_jepa/loss.py`. Aucun fichier du dépôt n'est modifié par
+ce dossier.
 
 ## Ce qu'on a ajouté
 
@@ -22,7 +23,8 @@ la classe `SIGReg` de `h_jepa/loss.py`. Aucun fichier du dépôt n'est modifié.
 | `factors.py` | facteurs lus dans l'état simulateur (objet, agent ou bras) |
 | `probe.py` | linear probe des facteurs sur latents encodés et prédits |
 | `train_3e.py` | tête conditionnée par une query, d'après la description de ConfigWM donnée par le tuteur |
-| `eval_head.py` | évaluation de planning avec une tête à la place du L2 |
+| `eval_head.py` | évaluation de planning avec une tête à la place du L2 ou avec la somme des deux |
+| `run_planning.sh` | enchaîne des évaluations de planning sur une machine |
 
 ## Lancer
 
@@ -45,23 +47,57 @@ PSC_HEAD=heads/corde_sig0.01.pt python ../psc/eval_head.py --config-name pusht_f
 
 ## Résultats
 
-Les fichiers bruts sont dans `results/`, un dossier par étape. Les chemins de
-machine y sont remplacés par `$PSC_ROOT`.
+Les fichiers bruts sont dans `results/cost_heads_lewm/<env>/`, avec la même
+arborescence que `results/cost_heads/`. Les chemins de machine y sont remplacés
+par `$PSC_ROOT`.
 
 | Dossier | Contenu |
 |---|---|
-| `baseline-pusht`, `baseline-cube`, `baseline-fourroom` | `metrics.yaml` de la baseline L2 |
-| `diagnostic` | diagnostic du L2 seul sur Push-T |
-| `tete3a` à `tete3e` | diagnostics des têtes, historiques d'entraînement, linear probe |
-| `planning` | `metrics.yaml` des têtes passées en planning |
+| `plan/gd_<tête>/seed<s>/metrics.yaml` | planning à gradient, `gd_l2` étant la baseline |
+| `diag/` | diagnostics offline du L2 et des têtes |
+| `probe/` | linear probe |
+| `train/` | historiques d'entraînement du straightening, avec l'effective rank |
 
-Les tableaux sont dans le document de comparaison.
+Success rate en planning, 50 tâches et 3 seeds. Les colonnes « gagnés » et
+« perdus » comptent, sur 150 couples (tâche, seed), ceux que la tête réussit
+quand le L2 échoue et l'inverse. La dernière colonne est la p-valeur du test des
+signes. Ces tableaux sortent de `h_jepa/scripts/cost_heads/paired_table.py`.
+
+Push-T :
+
+| Coût | Success rate (%) | Gagnés | Perdus | p |
+|---|---|---|---|---|
+| GCIVL | 39,3 ± 5,2 | 35 | 33 | 0,90 |
+| L2 (baseline) | 38,0 ± 5,3 | | | |
+| straightening corde, SIGReg 0,01 | 33,3 ± 4,8 | 30 | 37 | 0,46 |
+| tête à query, query bloc | 20,0 ± 3,5 | 11 | 38 | < 0,001 |
+| QRL | 8,7 ± 1,8 | 10 | 54 | < 0,001 |
+| tête à query, query agent | 6,7 ± 1,8 | 5 | 52 | < 0,001 |
+
+OGBench Cube :
+
+| Coût | Success rate (%) | Gagnés | Perdus | p |
+|---|---|---|---|---|
+| L2 (baseline) | 26,7 ± 0,7 | | | |
+| tête à query, query cube | 24,7 ± 1,8 | 17 | 20 | 0,74 |
+| tête à query, query bras | 21,3 ± 1,8 | 16 | 24 | 0,27 |
+| tête à query entraînée sans query | 18,7 ± 6,8 | 16 | 28 | 0,10 |
+| QRL | 12,7 ± 2,7 | 9 | 30 | 0,001 |
+| GCIVL | 11,3 ± 0,7 | 9 | 32 | < 0,001 |
+| straightening corde, SIGReg 0,01 | 8,0 ± 2,0 | 7 | 35 | < 0,001 |
+| straightening consécutif, SIGReg 0,01 | 6,0 ± 0,0 | 5 | 36 | < 0,001 |
+
+Aucune tête ne dépasse le L2. GCIVL l'égale sur Push-T et s'effondre sur Cube,
+tandis que la tête à query avec la bonne query s'en approche sur Cube et fait
+deux fois moins bien sur Push-T. Sur Push-T la mauvaise query fait chuter le
+success rate comme attendu. Sur Cube elle le change à peine, ce qui laisse un
+doute sur ce que la query sélectionne réellement dans cet environnement.
 
 ## Limites
 
-Un seul réglage par tête, sans recherche d'hyperparamètres. QRL et la tête 3e
-sont réécrits d'après le mail du tuteur, sans partir des codes d'origine. Les
-têtes entraînées ne sont pas versionnées. Le coût d'une tête est remis à
-l'échelle du L2 par égalité des médianes sur le premier lot de candidats. Cette
-étape est inutile, le planner AdamW étant insensible à une constante positive
-devant le coût.
+Un seul entraînement par tête et par world model, sans recherche
+d'hyperparamètres. QRL et la tête à query sont réécrits d'après le mail du
+tuteur, sans partir des codes d'origine. Les têtes entraînées ne sont pas
+versionnées. Toutes les évaluations de planning ont été faites sur les 50 tâches
+de test, le jeu de développement prévu par le cadre commun n'existant pas
+encore.

@@ -1,3 +1,7 @@
+> **Fork de travail du PSC X2025.** Ce dépôt sert à un projet étudiant sur les coûts de
+> planification. Notre travail est décrit dans [`PSC.md`](PSC.md). Le texte qui suit est le
+> README d'origine de H-JEPA.
+
 <h1 align="center">
     <p><b>H-JEPA: End-to-End Learning of Hierarchical World Models for Visual Planning</b></p>
 </h1>
