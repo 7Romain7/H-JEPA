@@ -10,7 +10,29 @@ import torch.nn.functional as F
 
 from data import IMAGENET_STATS, NORMALIZER_ARTIFACT_FILENAME, load_normalizer_artifact
 
-FRAMESKIP = 5  # Push-T level-1 frameskip: one model step = 5 env steps
+FRAMESKIP = 5  # level-1 frameskip of Push-T and Cube: one model step = 5 env steps
+
+# queries of the configurable cost (QueryHead): object, agent or arm, everything
+QUERY_NAMES = {'pusht': ['bloc', 'agent', 'tout'], 'cube': ['cube', 'bras', 'tout']}
+
+
+def read_factors(f, env, start, stop):
+    """Simulator-state factors of rows start:stop, unnormalized: 'objet' (position, then
+    cos and sin of the angle) and 'agent' (agent position, or effector position and gripper)."""
+    def col(name):
+        return f[name][start:stop].astype(np.float32)
+
+    if env == 'pusht':
+        st = col('state')  # agent xy, block xy, block angle, agent velocity
+        objet = np.concatenate([st[:, 2:4], np.cos(st[:, 4:5]), np.sin(st[:, 4:5])], 1)
+        agent = st[:, 0:2]
+    elif env == 'cube':
+        yaw = col('privileged_block_0_yaw')
+        objet = np.concatenate([col('privileged_block_0_pos'), np.cos(yaw), np.sin(yaw)], 1)
+        agent = np.concatenate([col('proprio_effector_pos'), col('proprio_gripper_opening')], 1)
+    else:
+        raise ValueError(env)
+    return {'objet': objet, 'agent': agent}
 
 
 def load_hjepa(ckpt_path, device='cuda'):
@@ -76,6 +98,8 @@ class Latents:
         self.z = torch.from_numpy(np.load(d / f'latents_seed{seed}.npy').astype(np.float32))
         meta = np.load(d / 'meta.npz')
         self.ep_off, self.ep_len = meta['ep_offset'], meta['ep_len']
+        # simulator-state factors, present when the set was encoded with --env
+        self.factors = {k[2:]: meta[k] for k in meta.files if k.startswith('f_')}
         ep_end = self.ep_off + self.ep_len
         # episode end (exclusive) of every frame
         self.frame_end = np.repeat(ep_end, self.ep_len)

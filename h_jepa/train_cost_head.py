@@ -8,6 +8,11 @@ Heads:
                         + sigreg * SIGReg(h(z))          (curv 0 = "SIGReg seul" control)
   qrl       IQE quasimetric, QRL objective (Wang et al. 2023)
   gcivl     goal-conditioned value, sparse reward "goal reached" (OGBench GCIVL)
+  query     h(z, q) with FiLM; positives are the nearest states in the simulator factors of
+            query q, negatives the rest of the batch and the same state under another query;
+            bidirectional InfoNCE + sigreg * SIGReg (needs latents encoded with --env)
+With --chord K the straight loss uses 1 - cos(h(z_{t+1}) - h(z_t), h(z_{t+k}) - h(z_t)),
+k uniform in 2..K, instead of two consecutive steps.
 One step t -> t+1 is one model step (5 env steps). Logs the effective rank (RankMe) of the
 head's output on 10k fixed train states every --log-every steps (metrics.jsonl).
 """
@@ -21,17 +26,23 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from cost_heads import GCIVLHead, Level2Head, ProjHead, QRLHead, effective_rank
+from cost_heads import GCIVLHead, Level2Head, ProjHead, QRLHead, QueryHead, effective_rank
 from cost_heads_data import FRAMESKIP, Latents, load_hjepa
 from loss import SIGReg
 
 S = FRAMESKIP
 
 
-def straight_loss(head, lat, i, a, sigreg):
-    z = torch.stack([lat.z[i], lat.z[i + S], lat.z[i + 2 * S]])  # (3, B, D)
-    h = head.net(z)
-    v0, v1 = h[1] - h[0], h[2] - h[1]
+def straight_loss(head, lat, i, a, sigreg, gen=None):
+    if a.chord >= 2:  # chord from the current state to a state k steps ahead
+        k = torch.randint(2, a.chord + 1, i.shape, generator=gen, device=i.device)
+        z = torch.stack([lat.z[i], lat.z[i + S], lat.z[i + k * S]])
+        h = head.net(z)
+        v0, v1 = h[1] - h[0], h[2] - h[0]
+    else:
+        z = torch.stack([lat.z[i], lat.z[i + S], lat.z[i + 2 * S]])  # (3, B, D)
+        h = head.net(z)
+        v0, v1 = h[1] - h[0], h[2] - h[1]
     out = {}
     loss = h.new_zeros(())
     if a.curv > 0:
@@ -95,11 +106,56 @@ def gcivl_loss(head, target, lat, i, a, gen):
     return loss, {'v': ((v1 + v2) / 2).mean(), 'success_frac': success.mean()}
 
 
+def query_factors(lat, dev):
+    """Factor matrices of the three queries (object, agent, everything): positions are
+    standardized, the cos and sin of the object angle are kept as they are."""
+    assert lat.factors, 'no simulator factors: encode the train set with encode_latents.py --env'
+    obj = torch.as_tensor(lat.factors['objet'], device=dev)
+    ag = torch.as_tensor(lat.factors['agent'], device=dev)
+    pos = obj[:, :-2]
+    obj = torch.cat([(pos - pos.mean(0)) / (pos.std(0) + 1e-6), obj[:, -2:]], 1)
+    ag = (ag - ag.mean(0)) / (ag.std(0) + 1e-6)
+    return [obj, ag, torch.cat([obj, ag], 1)]
+
+
+def query_loss(head, lat, i, a, gen, sigreg, fq):
+    n, dev = i.shape[0], i.device
+    pool = torch.randint(0, lat.z.shape[0], (a.query_pool,), generator=gen, device=dev)
+    if a.no_query:
+        q = torch.full((n,), 2, device=dev)
+    else:
+        q = torch.randint(0, 3, (n,), generator=gen, device=dev)
+    pos = torch.empty_like(i)
+    for k in range(3):
+        m = q == k
+        if m.any():
+            d = torch.cdist(fq[k][i[m]], fq[k][pool])
+            d[i[m][:, None] == pool[None]] = float('inf')
+            pos[m] = pool[d.argmin(1)]
+    u, v = head.encode(lat.z[i], q), head.encode(lat.z[pos], q)
+    un, vn = F.normalize(u, dim=-1), F.normalize(v, dim=-1)
+    logits = un @ vn.T / a.temp
+    labels = torch.arange(n, device=dev)
+    if a.no_query:
+        nce = F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels)
+    else:  # extra negative: the same state under another query
+        q2 = (q + torch.randint(1, 3, (n,), generator=gen, device=dev)) % 3
+        wn = F.normalize(head.encode(lat.z[i], q2), dim=-1)
+        extra = (un * wn).sum(-1, keepdim=True) / a.temp
+        nce = F.cross_entropy(torch.cat([logits, extra], 1), labels) + F.cross_entropy(logits.T, labels)
+    out = {'nce_loss': nce}
+    loss = nce
+    if a.sigreg > 0:
+        out['sigreg_loss'] = sigreg(u.unsqueeze(0))
+        loss = loss + a.sigreg * out['sigreg_loss']
+    return loss, out
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--latents', required=True)
     p.add_argument('--seed', type=int, required=True, help='model seed (selects the latents)')
-    p.add_argument('--head', choices=['straight', 'qrl', 'gcivl'], required=True)
+    p.add_argument('--head', choices=['straight', 'qrl', 'gcivl', 'query'], required=True)
     p.add_argument('--out', required=True)
     p.add_argument('--steps', type=int, default=20000)
     p.add_argument('--batch', type=int, default=1024)
@@ -109,6 +165,13 @@ def main():
     p.add_argument('--out-dim', type=int, default=128)
     p.add_argument('--curv', type=float, default=1.0)
     p.add_argument('--sigreg', type=float, default=0.0)
+    p.add_argument('--chord', type=int, default=0,
+                   help='straight: chord variant up to K steps (0 = consecutive)')
+    p.add_argument('--query-pool', type=int, default=8192,
+                   help='query: candidates searched for the positive')
+    p.add_argument('--temp', type=float, default=0.07, help='query: InfoNCE temperature')
+    p.add_argument('--no-query', action='store_true',
+                   help='query: control, always the query "everything"')
     p.add_argument('--qrl-offset', type=float, default=50.0)
     p.add_argument('--qrl-beta', type=float, default=0.1)
     p.add_argument('--qrl-eps', type=float, default=0.25)
@@ -140,10 +203,14 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / 'args.json').write_text(json.dumps(vars(a), indent=1))
 
-    target, lam_raw, sigreg = None, None, None
+    target, lam_raw, sigreg, fq = None, None, None, None
     if a.head == 'straight':
         head = ProjHead(D, 512, a.out_dim)
         sigreg = SIGReg().to(dev)
+    elif a.head == 'query':
+        head = QueryHead(D, 512, query=2 if a.no_query else 0)
+        sigreg = SIGReg().to(dev)
+        fq = query_factors(lat, dev)
     elif a.head == 'qrl':
         head = QRLHead(D)
         lam_raw = torch.nn.Parameter(torch.zeros((), device=dev))
@@ -156,13 +223,15 @@ def main():
         target = copy.deepcopy(head).requires_grad_(False)
 
     rank_idx = torch.randperm(lat.z.shape[0], generator=torch.Generator().manual_seed(0))[:10000].to(dev)
-    min_future = 2 if a.head == 'straight' else 1
+    min_future = max(2, a.chord) if a.head == 'straight' else 1
     log = open(out / 'metrics.jsonl', 'w')
     t0 = time.time()
     for step in range(1, a.steps + 1):
         i = lat.sample_starts(a.batch, min_future, gen, dev)
         if a.head == 'straight':
-            loss, info = straight_loss(head, lat, i, a, sigreg)
+            loss, info = straight_loss(head, lat, i, a, sigreg, gen)
+        elif a.head == 'query':
+            loss, info = query_loss(head, lat, i, a, gen, sigreg, fq)
         elif a.head == 'qrl':
             loss, info = qrl_loss(head, lat, i, a, gen, lam_raw)
         else:

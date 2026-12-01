@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from cost_heads_data import encode_frames, load_hjepa, read_episodes
+from cost_heads_data import encode_frames, load_hjepa, read_episodes, read_factors
 
 
 def main():
@@ -26,6 +26,8 @@ def main():
     p.add_argument('--seeds', type=int, nargs='+', default=[42, 43, 44])
     p.add_argument('--max-episodes', type=int, default=None)
     p.add_argument('--chunk', type=int, default=8192)
+    p.add_argument('--env', choices=['pusht', 'cube'], default=None,
+                   help='also store the simulator-state factors (query head, probe)')
     a = p.parse_args()
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
@@ -62,8 +64,10 @@ def main():
         b.flush()
         del b
         (out / f'latents_seed{s}.npy.tmp').rename(out / f'latents_seed{s}.npy')
+    factors = read_factors(f, a.env, start, stop) if a.env else {}
     np.savez(out / 'meta.npz', ep_offset=ep_off - start, ep_len=ep_len,
-             action=f['action'][start:stop].astype(np.float32))
+             action=f['action'][start:stop].astype(np.float32),
+             **{f'f_{k}': v for k, v in factors.items()})
     print('done', flush=True)
 
 
