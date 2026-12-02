@@ -12,7 +12,7 @@ Branche `cost-heads`. Le document a trois parties :
 ## Principe
 
 On part d'un world model H-JEPA **gelé** : l'encodeur et le prédicteur ne sont jamais
-réentraînés. Ce sont les checkpoints publiés `pusht_hjepa_l2`, seeds 42/43/44.
+réentraînés. Ce sont les checkpoints publiés `pusht_hjepa_l2`, 3 seeds (42, 43, 44).
 
 **Ce qui change d'une ligne du tableau à l'autre, c'est l'espace dans lequel on mesure la
 distance au but.** La procédure de planification reste la même :
@@ -117,7 +117,9 @@ encodés et sur les latents prédits par le prédicteur en boucle ouverte avec l
 
 ## Résultats
 
-Push-T, 3 seeds de modèle, 939 segments de 15 pas (but à 75 pas d'env).
+Push-T, 939 segments de 15 pas (but à 75 pas d'env). **3 seeds** de world model (42, 43, 44) :
+chaque valeur est la moyenne ± erreur standard sur ces 3 seeds, sauf mention contraire dans la
+ligne (une tête est entraînée et évaluée sur les latents du world model de même seed).
 
 | coût | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | success rate CEM-300 | success rate iCEM-3000 | success rate GD |
 |---|---|---|---|---|---|---|---|
@@ -131,7 +133,7 @@ Push-T, 3 seeds de modèle, 939 segments de 15 pas (but à 75 pas d'env).
 | SIGReg seul (contrôle) | 0.36 ± 0.01 | 0.20 ± 0.02 | 0.59 ± 0.00 / 0.55 ± 0.00 | 127.3 ± 0.0 (/128) | – | – | – |
 | QRL (b) | 0.83 ± 0.00 | 0.46 ± 0.02 | 0.76 ± 0.00 / 0.63 ± 0.01 | 9.0 ± 0.5 (/512) | – | – | 6.7 ± 0.7 |
 | GCIVL (c) | 0.88 ± 0.00 | 0.33 ± 0.03 | **0.79 ± 0.00** / 0.62 ± 0.01 | – | – | – | 33.3 ± 2.7 |
-| niveau 2 + straight_c1_s0.001 (2 seeds) | 0.76 ± 0.00 | **0.66 ± 0.01** | 0.77 ± 0.00 / 0.69 ± 0.00 | 16.4 ± 0.3 (/128) | – | – | 29.0 ± 3.0 |
+| niveau 2 + straight_c1_s0.001 (2 seeds : 42, 43) | 0.76 ± 0.00 | **0.66 ± 0.01** | 0.77 ± 0.00 / 0.69 ± 0.00 | 16.4 ± 0.3 (/128) | – | – | 29.0 ± 3.0 |
 | niveau 2 + straight_c1_s0.01 | 0.66 ± 0.01 | 0.46 ± 0.02 | 0.67 ± 0.00 / 0.60 ± 0.01 | 66.0 ± 0.6 (/128) | – | – | 26.7 ± 2.4 |
 | niveau 2 + straight_c1_s0.1 | 0.57 ± 0.01 | 0.29 ± 0.00 | 0.65 ± 0.00 / 0.58 ± 0.00 | 125.2 ± 0.1 (/128) | – | – | 23.3 ± 1.3 |
 | niveau 2 + SIGReg seul (contrôle) | 0.39 ± 0.00 | 0.20 ± 0.01 | 0.60 ± 0.00 / 0.55 ± 0.00 | 127.2 ± 0.0 (/128) | – | – | 18.7 ± 2.4 |
@@ -192,7 +194,8 @@ Ici le world model n'est plus gelé : L_curv = 1 − cos(v_t, v_{t+1}) est ajout
 d'entraînement de H-JEPA (`level1.curv.weight` = λ_curv), soit directement sur z (`wm_z_*`, coût
 de planification L2 dans z), soit sur une tête h entraînée conjointement avec SIGReg
 (`level1.curv.head=true`, `wm_h_*`, coût de planification ‖h(ẑ) − h(g)‖², `cost_head=curv_head`).
-λ_curv ∈ {0 (`wm_base`), 0,1, 1}, seeds 42/43/44, config `pusht_hjepa_l2`.
+λ_curv ∈ {0 (`wm_base`), 0,1, 1}, **3 seeds** (42, 43, 44) par valeur, soit 15 world models,
+config `pusht_hjepa_l2`.
 
 **Niveaux d'H-JEPA.** La config `pusht_hjepa_l2` entraîne les deux niveaux ensemble, mais seul le
 niveau 1 sert ici. L_curv n'est appliquée qu'au latent de niveau 1 (`level1.curv`), et le
@@ -217,14 +220,15 @@ avec un autre budget, n'est pas une référence valable pour cette partie ni pou
 |---|---|---|---|---|---|
 | `wm_base` : WM réentraîné, L2 (λ_curv 0) | 0.67 ± 0.02 | 0.52 ± 0.03 | 0.67 ± 0.01 / 0.64 ± 0.01 | 59.8 ± 1.0 (/192) | **26.0 ± 5.3** |
 | WM + L_curv 0,1 sur z, L2 | 0.61 ± 0.05 | 0.49 ± 0.07 | 0.65 ± 0.03 / 0.62 ± 0.02 | 42.2 ± 2.0 (/192) | 11.3 ± 5.7 |
-| WM + L_curv 1 sur z, L2 | 0.69 ± 0.02 | -0.01 ± 0.50 | 0.46 ± 0.23 / 0.41 ± 0.20 | 10.6 ± 6.1 (/192) | 0.0 ± 0.0 (2 seeds) ¹ |
+| WM + L_curv 1 sur z, L2 | 0.69 ± 0.02 | -0.01 ± 0.50 | 0.46 ± 0.23 / 0.41 ± 0.20 | 10.6 ± 6.1 (/192) | 0.0 ± 0.0 (2 seeds : 43, 44) ¹ |
 | WM + L_curv 0,1 sur h, coût dans h | 0.72 ± 0.01 | 0.50 ± 0.01 | 0.72 ± 0.01 / 0.64 ± 0.01 | 67.5 ± 0.2 (/128) | 25.3 ± 7.7 |
 | WM + L_curv 0,1 sur h, L2 dans z | **0.76 ± 0.01** | 0.61 ± 0.02 | 0.73 ± 0.00 / 0.67 ± 0.00 | 64.8 ± 0.8 (/192) | – |
 | WM + L_curv 1 sur h, coût dans h | 0.72 ± 0.01 | **0.65 ± 0.01** | **0.74 ± 0.01** / **0.69 ± 0.00** | 24.3 ± 0.2 (/128) | 5.3 ± 2.4 |
 | WM + L_curv 1 sur h, L2 dans z | 0.69 ± 0.03 | **0.65 ± 0.01** | 0.68 ± 0.01 / 0.66 ± 0.01 | 45.0 ± 4.1 (/192) | – |
-| idem après 2 époques (seed 42), coût dans h | 0.72 | 0.61 | 0.74 / 0.68 | 24.5 (/128) | 10.0 |
-| idem après 2 époques (seed 42), L2 dans z | 0.72 | 0.58 | 0.71 / 0.63 | 49.2 (/192) | – |
+| idem après 2 époques (1 seed : 42), coût dans h | 0.72 | 0.61 | 0.74 / 0.68 | 24.5 (/128) | 10.0 |
+| idem après 2 époques (1 seed : 42), L2 dans z | 0.72 | 0.58 | 0.71 / 0.63 | 49.2 (/192) | – |
 
+Moyenne ± erreur standard sur 3 seeds (42, 43, 44), sauf mention dans la ligne.
 GD par seed (42 / 43 / 44) : `wm_base` 28 / 16 / 34 ; z λ 0,1 : 16 / 0 / 18 ; z λ 1 : – / 0 / 0 ;
 h λ 0,1 : 14 / 40 / 22 ; h λ 1 : 10 / 2 / 4.
 ¹ La planification de z λ 1 seed 42 a été coupée par un redémarrage des machines (22h41) après
@@ -262,21 +266,23 @@ plusieurs poids SIGReg.
 Pour séparer l'effet du straightening de celui du poids SIGReg de la tête h, λ_curv est fixé à 0,1
 (sur h) et le poids SIGReg de h varie : λ_SIGReg ∈ {0,01 ; 0,03 ; 0,09 ; 0,3 ; 1}
 (`level1.curv.head_sigreg_weight`), soit un rapport straightening / SIGReg de 10 à 0,1. Référence au
-même budget : `wm6_base` (λ_curv 0). Batch 64, **6 époques** (159 510 pas), seeds 42 à 46. Chaque
+même budget : `wm6_base` (λ_curv 0). Batch 64, **6 époques** (159 510 pas), **5 seeds** (42 à 46) par configuration, soit 30 world
+models prévus (27 terminés). Chaque
 world model avec tête est planifié deux fois en GD : coût dans h (`gd_wm6_…`) et L2 dans z
 (`gd_wm6_…_z`).
 
 | coût | seeds | Spearman (encodé) | Spearman (prédit) | monotonicité (encodé / prédit) | effective rank | GD coût dans h | GD L2 dans z |
 |---|---|---|---|---|---|---|---|
-| `wm6_base`, L2 (λ_curv 0) | 5 | 0.71 ± 0.01 | 0.55 ± 0.01 | 0.70 / 0.65 | 65.1 (/192) | – | **36.4 ± 5.6** |
-| λ_SIGReg 0,01 | 4 | 0.72 / 0.68 | 0.58 / 0.55 | 0.74 / 0.68 ; 0.69 / 0.65 | 27.8 (/128) ; 61.5 (/192) | 27.0 ± 3.0 | 33.5 ± 8.6 |
-| λ_SIGReg 0,03 | 5 | 0.60 / 0.65 | 0.38 / 0.47 | 0.67 / 0.60 ; 0.66 / 0.63 | 46.2 ; 57.6 | 14.4 ± 4.5 | 22.0 ± 5.6 |
-| λ_SIGReg 0,09 | 3 | 0.64 / 0.71 | 0.49 / 0.59 | 0.70 / 0.63 ; 0.70 / 0.66 | 69.1 ; 63.0 | 19.3 ± 5.8 | 22.0 ± 4.2 |
-| λ_SIGReg 0,3 | 5 | 0.80 / 0.80 | 0.52 / 0.63 | 0.76 / 0.64 ; 0.76 / 0.67 | 76.5 ; 73.9 | **36.4 ± 4.4** | **36.8 ± 3.1** |
-| λ_SIGReg 1 | 5 | 0.82 / 0.83 | 0.51 / 0.64 | 0.76 / 0.64 ; 0.77 / 0.67 | 80.2 ; 77.3 | 23.6 ± 3.5 | 28.8 ± 2.9 |
+| `wm6_base`, L2 (λ_curv 0) | 5 (42–46) | 0.71 ± 0.01 | 0.55 ± 0.01 | 0.70 / 0.65 | 65.1 (/192) | – | **36.4 ± 5.6** |
+| λ_SIGReg 0,01 | 4 (42–45) | 0.72 / 0.68 | 0.58 / 0.55 | 0.74 / 0.68 ; 0.69 / 0.65 | 27.8 (/128) ; 61.5 (/192) | 27.0 ± 3.0 | 33.5 ± 8.6 |
+| λ_SIGReg 0,03 | 5 (42–46) | 0.60 / 0.65 | 0.38 / 0.47 | 0.67 / 0.60 ; 0.66 / 0.63 | 46.2 ; 57.6 | 14.4 ± 4.5 | 22.0 ± 5.6 |
+| λ_SIGReg 0,09 | 3 (42, 43, 45) | 0.64 / 0.71 | 0.49 / 0.59 | 0.70 / 0.63 ; 0.70 / 0.66 | 69.1 ; 63.0 | 19.3 ± 5.8 | 22.0 ± 4.2 |
+| λ_SIGReg 0,3 | 5 (42–46) | 0.80 / 0.80 | 0.52 / 0.63 | 0.76 / 0.64 ; 0.76 / 0.67 | 76.5 ; 73.9 | **36.4 ± 4.4** | **36.8 ± 3.1** |
+| λ_SIGReg 1 | 5 (42–46) | 0.82 / 0.83 | 0.51 / 0.64 | 0.76 / 0.64 ; 0.77 / 0.67 | 80.2 ; 77.3 | 23.6 ± 3.5 | 28.8 ± 2.9 |
 
 Lignes λ_SIGReg : diagnostic « dans h / L2 dans z » ; effective rank de h (/128) puis de z (/192).
-Moyenne ± erreur standard sur les seeds. Tableau complet : `results/cost_heads/pusht/tableau_pusht.md`.
+Moyenne ± erreur standard sur les seeds de la colonne « seeds » (diagnostic et GD portent sur les
+mêmes seeds). Tableau complet : `results/cost_heads/pusht/tableau_pusht.md`.
 
 GD par seed (42 / 43 / 44 / 45 / 46, coût dans h puis L2 dans z) :
 
@@ -304,7 +310,7 @@ dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; i
 - **Planification.** Seul λ_SIGReg 0,3 égale `wm6_base` (36,4 % dans h, 36,8 % en L2 dans z, contre
   36,4 %) ; seed par seed, les écarts avec la baseline vont dans les deux sens (−18 à +24 points).
   Les autres poids font moins bien, sans tendance monotone (0,03 est le pire), et l'erreur standard
-  (3 à 9 points sur 5 seeds) est du même ordre que les écarts entre poids.
+  (3 à 9 points, sur 3 à 5 seeds selon la ligne) est du même ordre que les écarts entre poids.
 - **Coût dans h ou L2 dans z** : sur un même world model, L2 dans z fait aussi bien ou mieux que le
   coût dans h pour tous les poids SIGReg.
 - **Conclusion.** Avec λ_curv 0,1, le straightening joint ne dégrade pas le world model si h est
@@ -313,7 +319,7 @@ dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; i
 
 ## Checkpoints
 
-- **World model gelé** : checkpoints publiés `pusht_hjepa_l2` (seeds 42/43/44), téléchargés par
+- **World model gelé** : checkpoints publiés `pusht_hjepa_l2` (3 seeds : 42, 43, 44), téléchargés par
   `hjepa_setup.sh` (non versionnés ici).
 - **Têtes entraînées** : `checkpoints/cost_heads/pusht/<tête>/seed<s>/` (24 têtes, 54 Mo), avec
   `head.pt` (module complet, `torch.save`), `args.json` (hyperparamètres) et `metrics.jsonl`
