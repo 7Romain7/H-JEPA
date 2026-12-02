@@ -150,6 +150,28 @@ aussi négatif indique que les latents prédits sortent de la distribution des
 latents encodés. Il ne prouve pas que l'information a disparu, ce qu'un probe
 réajusté sur les latents prédits permettrait de trancher.
 
+## Horizon de planning plus court sur Push-T
+
+Même planner avec `plan_config.horizon=8` puis `4` au lieu de 15, le goal
+restant à 15 pas latents. Têtes du code actuel, 50 tâches et 3 seeds. Les
+couples gagnés et perdus comparent la somme au L2 du même horizon.
+
+| Horizon | L2 | L2 + straightening corde | Gagnés | Perdus | p |
+|---|---|---|---|---|---|
+| 15 | 38,0 ± 5,3 | 47,3 ± 1,8 | 31 | 17 | 0,059 |
+| 8 | 28,7 ± 8,7 | 28,7 ± 1,8 | 22 | 22 | 1,00 |
+| 4 | 8,0 ± 1,2 | 14,7 ± 2,9 | 21 | 11 | 0,11 |
+
+Raccourcir l'horizon dégrade les deux coûts. Un plan plus court que la distance
+au goal ne peut pas l'atteindre, donc ce test ne dit pas si le L2 souffre de la
+dérive du prédicteur à 15 pas. La somme n'est jamais sous le L2 en moyenne et
+son écart n'est net qu'à l'horizon 15.
+
+Le probe réajusté sur les latents prédits (`refit` dans les fichiers de probe)
+n'est pas exploitable sur Push-T. Le jeu de validation n'a que 21 épisodes et
+l'ajustement sur la moitié d'entre eux surapprend, y compris sur les latents
+encodés.
+
 ## Limites
 
 Un seul entraînement par tête et par world model, sans recherche
