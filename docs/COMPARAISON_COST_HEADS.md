@@ -149,9 +149,10 @@ d'entraînement) donne le détail suivant.
 La position du cube se décode donc très bien, y compris des latents prédits à
 15 pas. Seul son angle ne se décode pas. Le score de 0,58 du tableau précédent
 venait de l'angle et ne doit pas être lu comme une position mal encodée. Sur
-Push-T la moyenne chute dans le rollout au-delà de 8 pas. Le même détail par
-composante y reste à faire pour savoir si la chute vient de la position du bloc
-ou de son angle.
+Push-T la moyenne chute dans le rollout au-delà de 8 pas. Le détail par
+composante sur les trois seeds, donné dans `COST_HEADS_LEWM.md`, montre que
+l'angle du bloc se perd dès 8 pas et sa position à 15 pas, qui est l'horizon de
+planning de Push-T.
 
 ## Ce que les deux travaux établissent ensemble
 

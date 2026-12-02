@@ -65,12 +65,17 @@ Push-T :
 
 | Coût | Success rate (%) | Gagnés | Perdus | p |
 |---|---|---|---|---|
+| L2 + straightening corde, deuxième entraînement | 52,0 ± 3,1 | 38 | 17 | 0,006 |
 | L2 + straightening corde | 50,0 ± 3,1 | 36 | 18 | 0,020 |
 | L2 + GCIVL | 48,0 ± 6,0 | 40 | 25 | 0,082 |
+| L2 + straightening corde, code actuel | 47,3 ± 1,8 | 31 | 17 | 0,059 |
+| L2 + straightening corde, troisième entraînement | 43,3 ± 4,7 | 29 | 21 | 0,32 |
 | GCIVL | 39,3 ± 5,2 | 35 | 33 | 0,90 |
 | L2 (baseline) | 38,0 ± 5,3 | | | |
 | GCIVL, second entraînement | 38,0 ± 1,2 | 39 | 39 | 1,00 |
 | straightening corde, SIGReg 0,01 | 33,3 ± 4,8 | 30 | 37 | 0,46 |
+| straightening corde, code actuel | 33,3 ± 2,9 | 23 | 30 | 0,41 |
+| tête à query entraînée sans query | 26,7 ± 2,4 | 17 | 34 | 0,024 |
 | tête à query, query bloc | 20,0 ± 3,5 | 11 | 38 | < 0,001 |
 | QRL | 8,7 ± 1,8 | 10 | 54 | < 0,001 |
 | tête à query, query agent | 6,7 ± 1,8 | 5 | 52 | < 0,001 |
@@ -83,32 +88,67 @@ OGBench Cube :
 | tête à query, query cube | 24,7 ± 1,8 | 17 | 20 | 0,74 |
 | L2 + GCIVL | 22,7 ± 3,5 | 18 | 24 | 0,44 |
 | L2 + tête à query, query cube | 22,7 ± 3,3 | 18 | 24 | 0,44 |
+| tête à query, query cube, troisième entraînement | 22,7 ± 1,8 | 17 | 23 | 0,43 |
 | L2 + straightening corde | 21,3 ± 1,8 | 15 | 23 | 0,26 |
 | tête à query, query bras | 21,3 ± 1,8 | 16 | 24 | 0,27 |
 | L2 + QRL | 20,7 ± 4,1 | 18 | 27 | 0,23 |
 | tête à query entraînée sans query | 18,7 ± 6,8 | 16 | 28 | 0,10 |
 | tête à query, query cube, second entraînement | 18,7 ± 1,8 | 12 | 24 | 0,065 |
+| GCIVL, second entraînement | 17,3 ± 4,8 | 14 | 28 | 0,044 |
 | QRL | 12,7 ± 2,7 | 9 | 30 | 0,001 |
 | GCIVL | 11,3 ± 0,7 | 9 | 32 | < 0,001 |
 | straightening corde, SIGReg 0,01 | 8,0 ± 2,0 | 7 | 35 | < 0,001 |
 | straightening consécutif, SIGReg 0,01 | 6,0 ± 0,0 | 5 | 36 | < 0,001 |
 
+Les lignes « code actuel » viennent de têtes entraînées avec
+`h_jepa/train_cost_head.py`, toutes les autres de l'ancien dossier `psc/`.
+
 Aucune tête utilisée seule ne dépasse le L2. GCIVL l'égale sur Push-T, résultat
-qui se répète avec un second entraînement, puis s'effondre sur Cube. La tête à
-query avec la bonne query s'en approche sur Cube au premier entraînement et
-retombe à 18,7 % au second.
+qui se répète avec un second entraînement. Sur Cube elle passe de 11,3 % à
+17,3 % d'un entraînement à l'autre et reste sous le L2. La tête à query avec la
+bonne query donne 24,7 %, 18,7 % et 22,7 % sur Cube selon l'entraînement. Sur
+Push-T elle fait mieux entraînée sans query (26,7 %) qu'avec la query du bloc
+(20,0 %), si bien que rien ne montre que la query apporte quelque chose.
 
 Les lignes « L2 + tête » additionnent le L2 et le coût de la tête, chacun divisé
 par sa médiane sur le premier lot de candidats. Sur Push-T la somme du L2 et du
-straightening corde atteint 50,0 % contre 38,0 % pour le L2, avec 36 couples
-gagnés pour 18 perdus. C'est le seul coût du projet qui dépasse la baseline au
-seuil de 5 %. Il reste fragile. Il vient d'un seul entraînement de la tête et a
-été mesuré sur les 50 tâches de test. Six sommes ont en outre été essayées au
-total, ce qui affaiblit une p-valeur de 0,02. Des réplications sont en cours.
-Sur Cube aucune somme ne dépasse le L2, alors que chacune fait bien mieux que
-la tête seule. Sur Push-T la mauvaise query fait chuter le
-success rate comme attendu. Sur Cube elle le change à peine, ce qui laisse un
-doute sur ce que la query sélectionne réellement dans cet environnement.
+straightening corde a été mesurée avec quatre têtes entraînées séparément, trois
+avec l'ancien code et une avec le code actuel, dont l'architecture diffère. Elle
+donne 50,0 %, 52,0 %, 43,3 % et 47,3 %, contre 38,0 % pour le L2. Les quatre
+sont au-dessus de la baseline et deux le sont au seuil de 5 %. Le gain moyen est
+de 10 points. La tête seule reste sous le L2 dans les deux codes, à 33,3 %. Ces
+mesures portent toutes sur les 50 tâches de test et sur les mêmes trois runs du
+L2, donc les quatre p-valeurs ne sont pas indépendantes. Sur Cube aucune somme
+ne dépasse le L2, alors que chacune fait bien mieux que la tête seule.
+
+## Linear probe par composante
+
+`cost_probe.py` ajuste une régression ridge des latents encodés vers l'état du
+simulateur, puis l'évalue sur les latents encodés et prédits de la validation.
+Les fichiers sont `results/cost_heads_lewm/<env>/probe/seed<s>.json`. R² moyen
+sur les trois seeds du world model :
+
+| Latents, Push-T | x du bloc | y du bloc | cos de l'angle | sin de l'angle | agent |
+|---|---|---|---|---|---|
+| encodés | 0,96 | 0,96 | 0,93 | 0,90 | 0,93 |
+| prédits à 4 pas | 0,94 | 0,94 | 0,90 | 0,87 | 0,93 |
+| prédits à 8 pas | 0,84 | 0,83 | 0,25 | 0,16 | 0,92 |
+| prédits à 15 pas | −0,57 | 0,06 | −3,8 | −7,1 | 0,88 |
+
+| Latents, Cube | x | y | z | cos de l'angle | sin de l'angle | bras |
+|---|---|---|---|---|---|---|
+| encodés | 0,99 | 0,99 | 0,99 | −0,04 | −0,04 | 0,94 à 0,98 |
+| prédits à 4 pas | 0,99 | 0,99 | 0,99 | −0,04 | −0,04 | 0,94 à 0,98 |
+| prédits à 15 pas | 0,97 | 0,99 | 0,98 | −0,05 | −0,03 | 0,94 à 0,98 |
+
+Sur Cube la position du cube se lit à tous les horizons et seul son angle ne se
+lit pas. Sur Push-T l'état du bloc se lit bien jusqu'à 4 pas, l'angle se perd à
+8 pas et plus rien du bloc ne se lit à 15 pas, alors que l'agent reste lisible.
+Or 15 pas est l'horizon de planning de Push-T. Le L2 y compare donc au goal un
+latent prédit dont la partie « bloc » n'est plus lisible par ce probe. Un R²
+aussi négatif indique que les latents prédits sortent de la distribution des
+latents encodés. Il ne prouve pas que l'information a disparu, ce qu'un probe
+réajusté sur les latents prédits permettrait de trancher.
 
 ## Limites
 
