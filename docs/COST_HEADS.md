@@ -304,7 +304,8 @@ dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; i
 #### Lecture
 
 - **Budget.** Passer de 3 à 6 époques fait monter la baseline réentraînée de 26,0 % à 36,4 % en
-  GD : 3 époques ne suffisaient pas à entraîner le world model.
+  GD : 3 époques ne suffisaient probablement pas à entraîner le world model (écart dans la marge
+  de bruit, voir Précision statistique).
 - **Le poids SIGReg contrôle le rang de h**, de façon monotone (28 → 80/128 de λ 0,01 à 1). Le
   diagnostic sur latents encodés suit (0,72 à λ 0,01, 0,82 à λ 1, avec un creux à 0,03–0,09).
 - **Planification.** Seul λ_SIGReg 0,3 égale `wm6_base` (36,4 % dans h, 36,8 % en L2 dans z, contre
@@ -316,6 +317,55 @@ dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; i
 - **Conclusion.** Avec λ_curv 0,1, le straightening joint ne dégrade pas le world model si h est
   assez régularisé (λ_SIGReg ≥ 0,3), mais n'améliore pas la planification par rapport à la
   baseline au même budget.
+
+## Précision statistique
+
+Les success rates sont des moyennes sur peu de seeds (3 dans les parties 1 et 2, 3 à 5 dans la
+partie 3), et sur 50 tâches par seed. Le bruit n'est pas le même selon les parties.
+
+- **Partie 1 (world model gelé).** Les seeds varient peu : L2 en GD donne 40,7 ± 1,8 % (écart-type
+  ≈ 3 points entre seeds). Avec 3 seeds, les écarts de 5 à 10 points entre têtes sont lisibles.
+- **Parties 2 et 3 (world model réentraîné).** Chaque seed est un entraînement complet, et le
+  success rate GD varie beaucoup d'une seed à l'autre : `wm6_base` donne 48 / 40 / 34 / 44 / 16 %,
+  soit un écart-type σ ≈ 12 points.
+
+Écart minimal lisible entre deux configurations, avec σ ≈ 12 et environ deux erreurs standard de
+la différence (σ·√(2/n)) :
+
+| seeds par configuration | erreur standard de la différence | écart minimal lisible |
+|---|---|---|
+| 3 | ≈ 10 points | ≈ 20 points |
+| 5 | ≈ 8 points | ≈ 16 points |
+| 10 | ≈ 5,6 points | ≈ 11 points |
+| 20 | ≈ 4 points | ≈ 8 points |
+
+**D'où vient le bruit.** Avec 50 tâches par seed et un taux de succès p ≈ 0,36, le seul tirage des
+tâches donne un écart-type d'environ 7 points par seed (√(p(1−p)/50)), soit environ un tiers de la
+variance observée entre seeds. Le reste vient de l'entraînement du world model.
+
+**Conclusions solides** (écarts de 20 points ou plus) :
+- L_curv sur z dégrade le world model : ≈ 0 % de succès avec λ_curv 1, contre 26 % pour `wm_base`.
+- L_curv 1 sur h effondre la tête et la planification (5,3 % contre 26,0 %).
+- λ_SIGReg 0,03 planifie nettement moins bien que `wm6_base` (14,4 % contre 36,4 %).
+- En partie 1, les écarts entre têtes (par exemple straightening 22,7 % contre L2 40,7 %).
+
+**Conclusions fragiles** (écarts dans le bruit) :
+- l'égalité entre λ_SIGReg 0,3 et `wm6_base` (36,4–36,8 % contre 36,4 %) : on ne peut exclure ni un
+  gain ni une perte d'environ 15 points ;
+- le classement entre les poids SIGReg 0,01, 0,09 et 1 (19 à 34 %) ;
+- l'avantage de L2 dans z sur le coût dans h (0 à 8 points selon le poids) ;
+- en partie 2, l'égalité entre L_curv 0,1 sur h et `wm_base` (25,3 % contre 26,0 %).
+- le gain de 3 à 6 époques pour la baseline réentraînée (26,0 ± 5,3 % → 36,4 ± 5,6 %) : environ
+  10 points pour une erreur standard de la différence d'environ 8, donc probable mais pas établi.
+
+**Pour gagner en précision**, par ordre de coût :
+1. **Plus de tâches par seed** (150 au lieu de 50) : planification seule sur les checkpoints
+   existants, environ 1 h par modèle. Cela retire une bonne partie du bruit dû aux tâches, pas celui
+   de l'entraînement.
+2. **Comparaisons seed par seed** avec la baseline de même seed : gratuit, mais gain limité, car
+   la même seed ne donne pas le même entraînement une fois la perte modifiée.
+3. **Plus de seeds** : le levier principal, mais le plus cher (environ 14 h par world model à
+   6 époques). Passer à 10 seeds pour `wm6_base` et λ_SIGReg 0,3 demanderait environ 10 runs de plus.
 
 ## Checkpoints
 
