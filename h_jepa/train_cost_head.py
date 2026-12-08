@@ -8,6 +8,8 @@ Heads:
                         + sigreg * SIGReg(h(z))          (curv 0 = "SIGReg seul" control)
   qrl       IQE quasimetric, QRL objective (Wang et al. 2023)
   gcivl     goal-conditioned value, sparse reward "goal reached" (OGBench GCIVL)
+  sup       supervised baseline: MLP regressing the standardized simulator factors of
+            --sup-query (MSE); the cost is the squared distance between predicted factors
   query     h(z, q) with FiLM; positives are the nearest states in the simulator factors of
             query q, negatives the rest of the batch and the same state under another query;
             bidirectional InfoNCE + sigreg * SIGReg (needs latents encoded with --env)
@@ -155,7 +157,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--latents', required=True)
     p.add_argument('--seed', type=int, required=True, help='model seed (selects the latents)')
-    p.add_argument('--head', choices=['straight', 'qrl', 'gcivl', 'query'], required=True)
+    p.add_argument('--head', choices=['straight', 'qrl', 'gcivl', 'query', 'sup'], required=True)
     p.add_argument('--out', required=True)
     p.add_argument('--steps', type=int, default=20000)
     p.add_argument('--batch', type=int, default=1024)
@@ -170,6 +172,8 @@ def main():
     p.add_argument('--query-pool', type=int, default=8192,
                    help='query: candidates searched for the positive')
     p.add_argument('--temp', type=float, default=0.07, help='query: InfoNCE temperature')
+    p.add_argument('--sup-query', type=int, default=2,
+                   help='sup: regressed factors, 0 object, 1 agent, 2 everything')
     p.add_argument('--no-query', action='store_true',
                    help='query: control, always the query "everything"')
     p.add_argument('--qrl-offset', type=float, default=50.0)
@@ -211,6 +215,9 @@ def main():
         head = QueryHead(D, 512, query=2 if a.no_query else 0)
         sigreg = SIGReg().to(dev)
         fq = query_factors(lat, dev)
+    elif a.head == 'sup':  # supervised baseline: regress the simulator factors, cost = L2 between them
+        fq = query_factors(lat, dev)
+        head = ProjHead(D, 512, fq[a.sup_query].shape[1])
     elif a.head == 'qrl':
         head = QRLHead(D)
         lam_raw = torch.nn.Parameter(torch.zeros((), device=dev))
@@ -232,6 +239,8 @@ def main():
             loss, info = straight_loss(head, lat, i, a, sigreg, gen)
         elif a.head == 'query':
             loss, info = query_loss(head, lat, i, a, gen, sigreg, fq)
+        elif a.head == 'sup':
+            loss, info = F.mse_loss(head.net(lat.z[i]), fq[a.sup_query][i]), {}
         elif a.head == 'qrl':
             loss, info = qrl_loss(head, lat, i, a, gen, lam_raw)
         else:

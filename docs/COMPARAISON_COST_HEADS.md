@@ -92,9 +92,8 @@ revanche la même expérience lancée par deux chemins différents, dont les
 résultats s'accordent.
 
 Aucune tête entraînée ne bat le L2 dans l'une ou l'autre implémentation. GCIVL
-est la meilleure tête entraînée des deux côtés. Elle égale le L2 dans B, où elle
-gagne 35 couples (tâche, seed) sur 150 pour 33 perdus. Dans A elle reste 7 points
-dessous. QRL s'effondre des deux côtés.
+est la meilleure tête entraînée des deux côtés. Elle égale le L2 dans B. Dans A
+elle reste 7 points dessous. QRL s'effondre des deux côtés.
 
 A a aussi évalué CEM-300 et iCEM-3000, ce que B n'a pas fait. Le classement des
 coûts y reste celui du GD alors que le CEM optimise beaucoup moins bien le coût

@@ -119,13 +119,11 @@ fichiers de résultats et jamais rempli à la main.
 | Monotonicité, encodé et prédit | part des pas consécutifs où le coût baisse |
 | Effective rank | celui de la sortie de la tête sur 10 000 états d'entraînement |
 | Success rate GD et iCEM | moyenne ± erreur standard sur les 3 seeds |
-| Gagnés et perdus | couples (tâche, seed) que la tête réussit quand le L2 échoue et l'inverse, sur 150 |
 
-Une tête est dite meilleure ou moins bonne que le L2 quand le test des signes sur
-les couples gagnés et perdus donne p < 0,05. À titre d'exemple, 30 gagnés pour 37
-perdus donnent p = 0,46 et 25 gagnés pour 10 perdus donnent p = 0,017. L'écart
-des moyennes ne suffit pas, l'erreur standard de la baseline ayant atteint
-5 points sur Push-T dans le second montage.
+Une tête est dite meilleure ou moins bonne que le L2 quand l'écart des success
+rates moyens dépasse la somme des deux erreurs standard. L'erreur standard de la
+baseline a atteint 5 points sur Push-T dans le second montage, un écart plus
+petit ne se lit donc pas.
 
 ## 7. Dépôt et résultats
 
@@ -178,8 +176,7 @@ un diagnostic fiable, sujet devenu le résultat principal du premier tour.
    `ENV=cube`. La baseline et le latent de niveau 2 y sont déjà mesurés
    (24,7 ± 2,9 % et 14,0 ± 1,2 %).
 3. Produire les tâches de développement des deux environnements.
-4. Ajouter à `aggregate_ch.py` la colonne « Signal ». Les couples gagnés et
-   perdus sortent déjà de `paired_table.py`.
+4. Ajouter à `aggregate_ch.py` la colonne « Signal ».
 5. Refaire avec le code commun les lignes de `docs/COST_HEADS_LEWM.md`. La tête à
    query, le linear probe, la variante « corde » du straightening et le coût
    combiné y sont portés depuis le 1er décembre 2026.

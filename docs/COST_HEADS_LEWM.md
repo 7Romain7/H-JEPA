@@ -56,49 +56,47 @@ par `$PSC_ROOT`.
 | `probe/` | linear probe |
 | `train/` | historiques d'entraînement du straightening, avec l'effective rank |
 
-Success rate en planning, 50 tâches et 3 seeds. Les colonnes « gagnés » et
-« perdus » comptent, sur 150 couples (tâche, seed), ceux que la tête réussit
-quand le L2 échoue et l'inverse. La dernière colonne est la p-valeur du test des
-signes. Ces tableaux sortent de `h_jepa/scripts/cost_heads/paired_table.py`.
+Success rate en planning, moyenne ± erreur standard sur 3 seeds, 50 tâches par
+seed. Ces tableaux sortent de `h_jepa/scripts/cost_heads/paired_table.py`.
 
 Push-T :
 
-| Coût | Success rate (%) | Gagnés | Perdus | p |
-|---|---|---|---|---|
-| L2 + straightening corde, deuxième entraînement | 52,0 ± 3,1 | 38 | 17 | 0,006 |
-| L2 + straightening corde | 50,0 ± 3,1 | 36 | 18 | 0,020 |
-| L2 + GCIVL | 48,0 ± 6,0 | 40 | 25 | 0,082 |
-| L2 + straightening corde, code actuel | 47,3 ± 1,8 | 31 | 17 | 0,059 |
-| L2 + straightening corde, troisième entraînement | 43,3 ± 4,7 | 29 | 21 | 0,32 |
-| GCIVL | 39,3 ± 5,2 | 35 | 33 | 0,90 |
+| Coût | Success rate (%) |
+|---|---|
+| L2 + straightening corde, deuxième entraînement | 52,0 ± 3,1 |
+| L2 + straightening corde | 50,0 ± 3,1 |
+| L2 + GCIVL | 48,0 ± 6,0 |
+| L2 + straightening corde, code actuel | 47,3 ± 1,8 |
+| L2 + straightening corde, troisième entraînement | 43,3 ± 4,7 |
+| GCIVL | 39,3 ± 5,2 |
 | L2 (baseline) | 38,0 ± 5,3 | | | |
-| GCIVL, second entraînement | 38,0 ± 1,2 | 39 | 39 | 1,00 |
-| straightening corde, SIGReg 0,01 | 33,3 ± 4,8 | 30 | 37 | 0,46 |
-| straightening corde, code actuel | 33,3 ± 2,9 | 23 | 30 | 0,41 |
-| tête à query entraînée sans query | 26,7 ± 2,4 | 17 | 34 | 0,024 |
-| tête à query, query bloc | 20,0 ± 3,5 | 11 | 38 | < 0,001 |
-| QRL | 8,7 ± 1,8 | 10 | 54 | < 0,001 |
-| tête à query, query agent | 6,7 ± 1,8 | 5 | 52 | < 0,001 |
+| GCIVL, second entraînement | 38,0 ± 1,2 |
+| straightening corde, SIGReg 0,01 | 33,3 ± 4,8 |
+| straightening corde, code actuel | 33,3 ± 2,9 |
+| tête à query entraînée sans query | 26,7 ± 2,4 |
+| tête à query, query bloc | 20,0 ± 3,5 |
+| QRL | 8,7 ± 1,8 |
+| tête à query, query agent | 6,7 ± 1,8 |
 
 OGBench Cube :
 
-| Coût | Success rate (%) | Gagnés | Perdus | p |
-|---|---|---|---|---|
+| Coût | Success rate (%) |
+|---|---|
 | L2 (baseline) | 26,7 ± 0,7 | | | |
-| tête à query, query cube | 24,7 ± 1,8 | 17 | 20 | 0,74 |
-| L2 + GCIVL | 22,7 ± 3,5 | 18 | 24 | 0,44 |
-| L2 + tête à query, query cube | 22,7 ± 3,3 | 18 | 24 | 0,44 |
-| tête à query, query cube, troisième entraînement | 22,7 ± 1,8 | 17 | 23 | 0,43 |
-| L2 + straightening corde | 21,3 ± 1,8 | 15 | 23 | 0,26 |
-| tête à query, query bras | 21,3 ± 1,8 | 16 | 24 | 0,27 |
-| L2 + QRL | 20,7 ± 4,1 | 18 | 27 | 0,23 |
-| tête à query entraînée sans query | 18,7 ± 6,8 | 16 | 28 | 0,10 |
-| tête à query, query cube, second entraînement | 18,7 ± 1,8 | 12 | 24 | 0,065 |
-| GCIVL, second entraînement | 17,3 ± 4,8 | 14 | 28 | 0,044 |
-| QRL | 12,7 ± 2,7 | 9 | 30 | 0,001 |
-| GCIVL | 11,3 ± 0,7 | 9 | 32 | < 0,001 |
-| straightening corde, SIGReg 0,01 | 8,0 ± 2,0 | 7 | 35 | < 0,001 |
-| straightening consécutif, SIGReg 0,01 | 6,0 ± 0,0 | 5 | 36 | < 0,001 |
+| tête à query, query cube | 24,7 ± 1,8 |
+| L2 + GCIVL | 22,7 ± 3,5 |
+| L2 + tête à query, query cube | 22,7 ± 3,3 |
+| tête à query, query cube, troisième entraînement | 22,7 ± 1,8 |
+| L2 + straightening corde | 21,3 ± 1,8 |
+| tête à query, query bras | 21,3 ± 1,8 |
+| L2 + QRL | 20,7 ± 4,1 |
+| tête à query entraînée sans query | 18,7 ± 6,8 |
+| tête à query, query cube, second entraînement | 18,7 ± 1,8 |
+| GCIVL, second entraînement | 17,3 ± 4,8 |
+| QRL | 12,7 ± 2,7 |
+| GCIVL | 11,3 ± 0,7 |
+| straightening corde, SIGReg 0,01 | 8,0 ± 2,0 |
+| straightening consécutif, SIGReg 0,01 | 6,0 ± 0,0 |
 
 Les lignes « code actuel » viennent de têtes entraînées avec
 `h_jepa/train_cost_head.py`, toutes les autres de l'ancien dossier `psc/`.
@@ -115,10 +113,9 @@ par sa médiane sur le premier lot de candidats. Sur Push-T la somme du L2 et du
 straightening corde a été mesurée avec quatre têtes entraînées séparément, trois
 avec l'ancien code et une avec le code actuel, dont l'architecture diffère. Elle
 donne 50,0 %, 52,0 %, 43,3 % et 47,3 %, contre 38,0 % pour le L2. Les quatre
-sont au-dessus de la baseline et deux le sont au seuil de 5 %. Le gain moyen est
-de 10 points. La tête seule reste sous le L2 dans les deux codes, à 33,3 %. Ces
+sont au-dessus de la baseline et le gain moyen est de 10 points. La tête seule reste sous le L2 dans les deux codes, à 33,3 %. Ces
 mesures portent toutes sur les 50 tâches de test et sur les mêmes trois runs du
-L2, donc les quatre p-valeurs ne sont pas indépendantes. Sur Cube aucune somme
+L2, si bien que les quatre comparaisons ne sont pas indépendantes. Sur Cube aucune somme
 ne dépasse le L2, alors que chacune fait bien mieux que la tête seule.
 
 ## Linear probe par composante
@@ -153,19 +150,52 @@ réajusté sur les latents prédits permettrait de trancher.
 ## Horizon de planning plus court sur Push-T
 
 Même planner avec `plan_config.horizon=8` puis `4` au lieu de 15, le goal
-restant à 15 pas latents. Têtes du code actuel, 50 tâches et 3 seeds. Les
-couples gagnés et perdus comparent la somme au L2 du même horizon.
+restant à 15 pas latents. Têtes du code actuel, 50 tâches et 3 seeds.
 
-| Horizon | L2 | L2 + straightening corde | Gagnés | Perdus | p |
-|---|---|---|---|---|---|
-| 15 | 38,0 ± 5,3 | 47,3 ± 1,8 | 31 | 17 | 0,059 |
-| 8 | 28,7 ± 8,7 | 28,7 ± 1,8 | 22 | 22 | 1,00 |
-| 4 | 8,0 ± 1,2 | 14,7 ± 2,9 | 21 | 11 | 0,11 |
+| Horizon | L2 | L2 + straightening corde |
+|---|---|---|
+| 15 | 38,0 ± 5,3 | 47,3 ± 1,8 |
+| 8 | 28,7 ± 8,7 | 28,7 ± 1,8 |
+| 4 | 8,0 ± 1,2 | 14,7 ± 2,9 |
 
 Raccourcir l'horizon dégrade les deux coûts. Un plan plus court que la distance
-au goal ne peut pas l'atteindre, donc ce test ne dit pas si le L2 souffre de la
+au goal ne peut pas l'atteindre, si bien que ce test ne dit pas si le L2 souffre de la
 dérive du prédicteur à 15 pas. La somme n'est jamais sous le L2 en moyenne et
 son écart n'est net qu'à l'horizon 15.
+
+## L2 sommé sur plus de pas du rollout
+
+Le dépôt somme le L2 sur les deux derniers pas du rollout
+(`plan_config.cost_last_n=2`). Nous avons refait la baseline de Push-T avec 8
+puis 15 pas, l'horizon restant à 15, sans tête.
+
+| `cost_last_n` | L2 | L2 + straightening corde |
+|---|---|---|
+| 2 | 38,0 ± 5,3 | 47,3 ± 1,8 |
+| 8 | 32,7 ± 6,4 | |
+| 15 | 18,7 ± 0,7 | 34,0 ± 2,0 |
+
+Faire entrer dans le coût les premiers pas du rollout dégrade le planning. Avec
+15 pas le L2 perd la moitié de son success rate, sans doute parce que le plan
+est alors pénalisé de ne pas être au goal dès ses premières actions.
+
+## Baseline L2 sur Visual AntMaze
+
+Le tuteur a demandé d'étendre le travail à AntMaze. Nous avons commencé par
+refaire la baseline du dépôt, avec la config `ant_flat` et les checkpoints
+`ant_lewm` publiés.
+
+```bash
+python eval.py --config-name ant_flat seed=42 \
+  policy="$HJEPA_HOME/ckpts/ant/ant_lewm/seed42/ant_lewm_object.ckpt"
+```
+
+Nous obtenons 12, 14 et 18 % sur les seeds 42, 43 et 44, soit 14,7 ± 1,8 %,
+alors que `docs/RESULTS.md` donne 18,0 ± 3,5 %. Une évaluation prend 83 à
+106 minutes par seed sur une RTX 4000 Ada. Les fichiers sont dans
+`results/cost_heads_lewm/ant/plan/gd_l2/`. Aucune tête n'a encore été entraînée
+sur cet environnement, dont le latent contient la proprioception et que
+`encode_latents.py` ne sait pas encore encoder.
 
 Le probe réajusté sur les latents prédits (`refit` dans les fichiers de probe)
 n'est pas exploitable sur Push-T. Le jeu de validation n'a que 21 épisodes et

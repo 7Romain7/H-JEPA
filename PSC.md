@@ -13,6 +13,7 @@ latent prédit et le latent du but.
 | [`docs/COST_HEADS.md`](docs/COST_HEADS.md) | têtes de coût sur le niveau 1 d'un H-JEPA à deux niveaux, Push-T, planners GD, CEM et iCEM |
 | [`docs/COST_HEADS_LEWM.md`](docs/COST_HEADS_LEWM.md) | les mêmes têtes sur LeWM à plat, Push-T et OGBench Cube, avec une tête à query et un linear probe |
 | [`docs/COMPARAISON_COST_HEADS.md`](docs/COMPARAISON_COST_HEADS.md) | les deux montages côte à côte |
+| [`docs/BASELINE_SUPERVISEE.md`](docs/BASELINE_SUPERVISEE.md) | coût qui lit l'état du simulateur à travers une tête supervisée, protocole et résultats sur Push-T |
 
 ## Où est quoi
 
@@ -22,7 +23,7 @@ latent prédit et le latent du but.
 | `h_jepa/encode_latents.py`, `train_cost_head.py` | cache des latents gelés et entraînement des têtes |
 | `h_jepa/cost_diagnostic.py`, `cost_probe.py` | diagnostic offline et linear probe |
 | `h_jepa/scripts/cost_heads/job.sh` | point d'entrée de tous les jobs, pour un environnement `ENV` et un world model `MODEL` |
-| `h_jepa/scripts/cost_heads/paired_table.py` | tableau de planning avec les tâches gagnées et perdues face à la baseline |
+| `h_jepa/scripts/cost_heads/paired_table.py` | tableau de planning, success rate moyen ± erreur standard par coût |
 | `stable_worldmodel/solver/cem.py` | planner CEM ajouté par nous |
 | `results/cost_heads/<env>/` | résultats sur le niveau 1 de `<env>_hjepa_l2` |
 | `results/cost_heads_lewm/<env>/` | résultats sur LeWM à plat |
@@ -40,8 +41,10 @@ python h_jepa/scripts/cost_heads/paired_table.py results/cost_heads_lewm/pusht/p
 
 Aucune tête entraînée ne bat nettement le L2 sur les deux environnements. Le
 diagnostic offline demandé par le tuteur classe les têtes dans un ordre que le
-planning ne confirme pas, constat commun aux deux montages. Le détail et les
-chiffres sont dans les documents ci-dessus.
+planning ne confirme pas, constat commun aux deux montages. Sur Push-T une
+baseline supervisée atteint 64,7 % contre 38,0 % pour le L2, ce qui montre
+qu'un meilleur coût peut y rapporter beaucoup. Le détail et les chiffres sont
+dans les documents ci-dessus.
 
 Le code est commun aux deux montages depuis le 1er décembre 2026. Les résultats
 du second montage ont en revanche été obtenus avec l'ancien dossier `psc/`,

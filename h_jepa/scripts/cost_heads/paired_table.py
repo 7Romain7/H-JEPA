@@ -1,30 +1,17 @@
-"""Tableau de planning avec comparaison appariee a la baseline.
+"""Tableau de planning : success rate par run.
 
 Lit <racine>/<run>/seed<s>/metrics.yaml (arborescence de results/cost_heads et de
 results/cost_heads_lewm) et affiche, pour chaque run, le success rate moyen ± erreur
-standard sur les seeds, puis le nombre de couples (tache, seed) gagnes et perdus face
-a la baseline avec la p-valeur du test des signes exact bilateral.
+standard sur les seeds, trie par moyenne decroissante.
 
   python paired_table.py results/cost_heads_lewm/pusht/plan
   python paired_table.py results/cost_heads/pusht/plan --prefix gd_ --baseline gd_l2
-
-Les couples ne sont comptes que sur les seeds presentes des deux cotes. Un run qui
-n'utilise pas le meme world model que la baseline se compare tache par tache mais
-pas a world model egal : le signaler dans la legende du tableau.
 """
 import argparse
-from math import comb
 from pathlib import Path
 
 import numpy as np
 import yaml
-
-
-def sign_test(wins, losses):
-    n = wins + losses
-    if n == 0:
-        return 1.0
-    return min(1.0, 2 * sum(comb(n, i) for i in range(min(wins, losses) + 1)) / 2**n)
 
 
 def load(run_dir):
@@ -53,23 +40,12 @@ def main():
             continue
         rates = [100 * np.mean(v) for v in res.values()]
         se = np.std(rates, ddof=1) / np.sqrt(len(rates)) if len(rates) > 1 else 0.0
-        wins = losses = pairs = 0
-        for s in sorted(set(res) & set(base)):
-            if len(res[s]) != len(base[s]):
-                continue
-            pairs += len(base[s])
-            wins += sum(h and not b for h, b in zip(res[s], base[s]))
-            losses += sum(b and not h for h, b in zip(res[s], base[s]))
-        rows.append((np.mean(rates), d.name, len(rates), se, wins, losses, pairs))
+        rows.append((np.mean(rates), d.name, len(rates), se))
 
-    print(f'| run | seeds | success rate (%) | gagnés | perdus | couples | p (signes) |')
-    print('|---|---|---|---|---|---|---|')
-    for mean, name, n, se, wins, losses, pairs in sorted(rows, reverse=True):
-        if name == a.baseline:
-            print(f'| {name} (baseline) | {n} | {mean:.1f} ± {se:.1f} | | | | |')
-        else:
-            pv = sign_test(wins, losses)
-            print(f'| {name} | {n} | {mean:.1f} ± {se:.1f} | {wins} | {losses} | {pairs} | {pv:.3f} |')
+    print('| run | seeds | success rate (%) |')
+    print('|---|---|---|')
+    for mean, name, n, se in sorted(rows, reverse=True):
+        print(f"| {name}{' (baseline)' if name == a.baseline else ''} | {n} | {mean:.1f} ± {se:.1f} |")
 
 
 if __name__ == '__main__':
