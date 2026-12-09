@@ -7,6 +7,7 @@
 #   sbatch -w <m> pusht.sbatch train <seed>                entraîne pusht_lewm (reprend si coupé)
 #   sbatch -w <m> pusht.sbatch plan <config> <seed> <nom> [overrides Hydra...]
 #                                                          planning eval (50 tâches)
+#   OFFICIAL=1 sbatch ... plan ...                         idem sur le checkpoint publié
 # Voir submit_pusht_muon.sh pour la chaîne complète.
 #SBATCH -p SallesInfo
 #SBATCH -t 02:00:00
@@ -21,11 +22,12 @@ H="$HJEPA_HOME"
 HF=https://huggingface.co
 MODEL=pusht_lewm
 
-prepare_data() {
+prepare_data() {  # prepare_data [eval] : "eval" saute le train set (le planning n'en a pas besoin)
+  local what="${1:-all}"
   (
     flock -x 8
     set -e
-    if [ ! -s "$H/pusht_expert_train.h5" ] || [ ! -f "$H/.pusht_train_ok" ]; then
+    if [ "$what" != eval ] && { [ ! -s "$H/pusht_expert_train.h5" ] || [ ! -f "$H/.pusht_train_ok" ]; }; then
       echo "[pusht] téléchargement du train set (13 Go compressé)"
       curl -sfL --retry 8 --retry-all-errors --retry-delay 20 -C - -o "$H/train.h5.zst" \
         "$HF/datasets/quentinll/lewm-pusht/resolve/main/pusht_expert_train.h5.zst"
@@ -69,17 +71,28 @@ case "$kind" in
     ;;
   plan)
     config="${1:?config}"; seed="${2:?seed}"; name="${3:?nom}"; shift 3
-    R="$H/ckpts/pusht/$MODEL/seed$seed"
-    if [ ! -f "$R/TRAINING_DONE" ]; then echo "[pusht] $R pas encore entraîné" >&2; exit 5; fi
     hjepa_night_guard || exit 3
     hjepa_gpu_guard || exit 4
-    prepare_data || exit 1
-    out="$H/results/$MODEL/plan/$name/seed$seed"
+    prepare_data eval || exit 1
+    if [ -n "${OFFICIAL:-}" ]; then
+      # OFFICIAL=1 : checkpoint publié par les auteurs (même config pusht_lewm), téléchargé ici
+      TAG=${MODEL}_official
+      R="$H/ckpts/pusht/$TAG/seed$seed"; mkdir -p "$R"
+      for f in ${MODEL}_object.ckpt normalizer.pt; do
+        [ -s "$R/$f" ] || curl -sfL --retry 5 -o "$R/$f" \
+          "$HF/jepa-world-models/h-jepa/resolve/main/pusht/$MODEL/seed$seed/$f" || exit 1
+      done
+    else
+      TAG=$MODEL
+      R="$H/ckpts/pusht/$MODEL/seed$seed"
+      if [ ! -f "$R/TRAINING_DONE" ]; then echo "[pusht] $R pas encore entraîné" >&2; exit 5; fi
+    fi
+    out="$H/results/$TAG/plan/$name/seed$seed"
     cd "$REPO/h_jepa"
     python eval.py --config-name "$config" seed="$seed" policy="$R/${MODEL}_object.ckpt" \
       output.dir="$out" "$@"
     # copie des petits résultats dans ~ (le /Data d'une machine n'est pas partagé)
-    keep="$HOME/hjepa_results/$MODEL/plan/$name/seed$seed"; mkdir -p "$keep"
+    keep="$HOME/hjepa_results/$TAG/plan/$name/seed$seed"; mkdir -p "$keep"
     find "$out" -maxdepth 2 \( -name "*.yaml" -o -name "*.csv" \) -size -5M -exec cp {} "$keep/" \;
     ;;
   *) echo "type de job inconnu : $kind" >&2; exit 2 ;;
