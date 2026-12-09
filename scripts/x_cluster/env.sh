@@ -44,6 +44,19 @@ if [ ! -f "$HJEPA_VENV/.installed" ]; then
 fi
 source "$HJEPA_VENV/bin/activate"
 
+# Garde horaire (règle DSI) : en semaine, pas de calcul lourd entre 8 h et 18 h.
+# Un job ne démarre pas entre 6 h et 18 h du lundi au vendredi, pour finir avant 8 h
+# (2 h max par job). HJEPA_ALLOW_DAY=1 pour forcer (petit test seulement).
+hjepa_night_guard() {
+  [ -n "${HJEPA_ALLOW_DAY:-}" ] && return 0
+  local dow hour
+  dow="$(date +%u)"; hour="$((10#$(date +%H)))"
+  if [ "$dow" -le 5 ] && [ "$hour" -ge 6 ] && [ "$hour" -lt 18 ]; then
+    echo "[env.sh] $(date '+%a %H:%M') : pas de calcul lourd en semaine en journée, sortie." >&2
+    return 1
+  fi
+}
+
 # Garde GPU : Slurm ne gère pas les GPU, quelqu'un peut déjà l'utiliser hors Slurm.
 hjepa_gpu_guard() {
   local used
