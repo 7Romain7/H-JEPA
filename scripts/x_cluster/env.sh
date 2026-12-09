@@ -28,6 +28,11 @@ _hjepa_stamp="$(sha1sum "$HJEPA_REPO/pyproject.toml" | cut -c1-12)"
 (
   flock -x 9
   if [ "$(cat "$HJEPA_VENV/.installed" 2>/dev/null)" != "$_hjepa_stamp" ]; then
+    _free_gb="$(df --output=avail -BG /Data | tail -1 | tr -dc 0-9)"
+    if [ "${_free_gb:-0}" -lt 25 ]; then  # venv ~9 Go + cache uv ~9 Go
+      echo "[env.sh] /Data de $(hostname) presque plein (${_free_gb} Go libres) : pas d'installation. Exclure cette machine." >&2
+      exit 1
+    fi
     echo "[env.sh] installation du venv sur $(hostname):$HJEPA_VENV"
     rm -rf "$HJEPA_VENV"
     uv venv --python 3.11 --python-preference only-managed "$HJEPA_VENV" &&
