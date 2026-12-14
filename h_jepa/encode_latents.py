@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from cost_heads_data import encode_frames, load_hjepa, read_episodes, read_factors
+from cost_heads_data import encode_frames, load_hjepa, read_episodes, read_factors, read_proprio
 
 
 def main():
@@ -26,7 +26,8 @@ def main():
     p.add_argument('--seeds', type=int, nargs='+', default=[42, 43, 44])
     p.add_argument('--max-episodes', type=int, default=None)
     p.add_argument('--chunk', type=int, default=8192)
-    p.add_argument('--env', choices=['pusht', 'cube'], default=None,
+    p.add_argument('--img-size', type=int, default=224, help='input size of the encoder (64 on AntMaze)')
+    p.add_argument('--env', choices=['pusht', 'cube', 'ant'], default=None,
                    help='also store the simulator-state factors (query head, probe)')
     a = p.parse_args()
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -40,17 +41,19 @@ def main():
     n = stop - start
     print(f'{len(ep_len)} episodes, {n} frames', flush=True)
 
-    models = {}
+    models, ckpts = {}, {}
     for s in a.seeds:
-        ckpt = Path(a.ckpt_dir) / f'seed{s}' / f'{Path(a.ckpt_dir).name}_object.ckpt'
-        models[s] = load_hjepa(ckpt).jepas[0]
+        ckpts[s] = Path(a.ckpt_dir) / f'seed{s}' / f'{Path(a.ckpt_dir).name}_object.ckpt'
+        models[s] = load_hjepa(ckpts[s]).jepas[0]
     D = None
     bufs = {}
     t0 = time.time()
     for i in range(start, stop, a.chunk):
-        pix = f['pixels'][i:min(i + a.chunk, stop)]
+        j = min(i + a.chunk, stop)
+        pix = f['pixels'][i:j]
         for s, m in models.items():
-            z = encode_frames(m, pix, 'cuda').numpy().astype(np.float16)
+            prop = read_proprio(f, ckpts[s], i, j) if a.env == 'ant' else None
+            z = encode_frames(m, pix, 'cuda', proprio=prop, img_size=a.img_size).numpy().astype(np.float16)
             if D is None:
                 D = z.shape[1]
             if s not in bufs:

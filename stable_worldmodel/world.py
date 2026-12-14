@@ -193,6 +193,39 @@ def _pad_loaded_eval_trajectories(
     return padded
 
 
+def _save_contact_sheets(out_dir, frames, goal, ep_idx, successes, steps_to_success, n=8):
+    """One PNG per episode: n frames evenly spaced over the rollout, then the goal image.
+
+    frames: list over time of (num_envs, H, W, 3) or (num_envs, 3, H, W) arrays.
+    Named ep<idx>_<ok|fail>.png so that failures can be listed without opening the files.
+    """
+    from PIL import Image
+
+    def hwc(x):
+        x = np.asarray(x)
+        if x.ndim == 3 and x.shape[0] == 3 and x.shape[-1] != 3:
+            x = x.transpose(1, 2, 0)
+        if x.dtype != np.uint8:
+            x = (np.clip(x, 0, 1) * 255).astype(np.uint8) if x.max() <= 1.0 else np.clip(x, 0, 255).astype(np.uint8)
+        return x
+
+    os.makedirs(out_dir, exist_ok=True)
+    for k in range(len(ep_idx)):
+        ok = bool(successes[k])
+        last = int(steps_to_success[k]) if ok and np.isfinite(steps_to_success[k]) else len(frames) - 1
+        pick = np.unique(np.linspace(0, last, n).round().astype(int))
+        tiles = [hwc(frames[t][k]) for t in pick]
+        if goal is not None:
+            g = np.asarray(goal)[k]
+            tiles.append(hwc(g[-1] if g.ndim == 4 else g))
+        h = tiles[0].shape[0]
+        sep = np.full((h, 4, 3), 255, np.uint8)
+        row = [x for t in tiles for x in (t, sep)][:-1]
+        Image.fromarray(np.concatenate(row, 1)).save(
+            os.path.join(out_dir, f"ep{int(ep_idx[k]):05d}_{'ok' if ok else 'fail'}.png")
+        )
+
+
 class World:
     """High-level manager for vectorized Gymnasium environments.
 
@@ -1187,10 +1220,15 @@ class World:
         wall_clock_to_success = np.full(self.num_envs, np.nan, dtype=np.float64)
         steps_to_success = np.full(self.num_envs, np.nan, dtype=np.float64)
 
+        frames_dir = os.environ.get('ROLLOUT_FRAMES_DIR')  # opt-in: one contact sheet per episode
+        frames = [np.array(self.infos['pixels'][:, -1])] if frames_dir else None
+
         eval_start_time = time.perf_counter()
         for i in range(eval_budget):
             self.infos.update(deepcopy(goal_step))
             self.step()
+            if frames is not None:
+                frames.append(np.array(self.infos['pixels'][:, -1]))
             newly_successful = np.logical_and(
                 self.terminateds, np.isnan(wall_clock_to_success)
             )
@@ -1206,6 +1244,15 @@ class World:
             self.envs.unwrapped._autoreset_envs = np.zeros((self.num_envs,))
 
         n_episodes = len(ep_idx_arr)
+
+        if frames is not None:
+            try:
+                _save_contact_sheets(
+                    frames_dir, frames, self.infos.get('goal'), ep_idx_arr,
+                    results['episode_successes'], steps_to_success,
+                )
+            except Exception as err:  # never let the pictures break an evaluation
+                logging.warning(f'contact sheets not saved: {err}')
 
         # compute success rate
         results['success_rate'] = (

@@ -30,9 +30,21 @@ def read_factors(f, env, start, stop):
         yaw = col('privileged_block_0_yaw')
         objet = np.concatenate([col('privileged_block_0_pos'), np.cos(yaw), np.sin(yaw)], 1)
         agent = np.concatenate([col('proprio_effector_pos'), col('proprio_gripper_opening')], 1)
+    elif env == 'ant':  # a single factor: the xy position of the ant in the maze
+        return {'xy': col('xy')}
     else:
         raise ValueError(env)
     return {'objet': objet, 'agent': agent}
+
+
+def read_proprio(f, ckpt_path, start, stop):
+    """Normalized proprio of rows start:stop for a model with a proprio stream (AntMaze):
+    qpos[2:] then qvel, as keys_to_merge of ant_flat, with the stats saved next to the checkpoint."""
+    art = load_normalizer_artifact(Path(ckpt_path).parent / NORMALIZER_ARTIFACT_FILENAME)
+    st = art['stats']['proprio']
+    mean, std = (np.asarray(st[k], np.float32).reshape(-1) for k in ('mean', 'std'))
+    x = np.concatenate([f['qpos'][start:stop, 2:], f['qvel'][start:stop]], 1).astype(np.float32)
+    return (x - mean) / std
 
 
 def load_hjepa(ckpt_path, device='cuda'):
@@ -64,12 +76,16 @@ def preprocess(pixels_uint8, device, img_size=224):
 
 
 @torch.no_grad()
-def encode_frames(jepa1, pixels_uint8, device, batch=512):
-    """Level-1 embeddings of individual frames: (N, D) float32 on CPU."""
+def encode_frames(jepa1, pixels_uint8, device, batch=512, proprio=None, img_size=224):
+    """Level-1 embeddings of individual frames: (N, D) float32 on CPU.
+    proprio: (N, P) normalized proprio, for models with a proprio stream."""
     out = []
     for i in range(0, len(pixels_uint8), batch):
-        x = preprocess(pixels_uint8[i:i + batch], device)
-        info = jepa1.encode({'pixels': x.unsqueeze(1)})
+        x = preprocess(pixels_uint8[i:i + batch], device, img_size)
+        info = {'pixels': x.unsqueeze(1)}
+        if proprio is not None:
+            info['proprio'] = torch.as_tensor(proprio[i:i + batch]).to(device).unsqueeze(1)
+        info = jepa1.encode(info)
         out.append(info['embed_0'][:, 0].float().cpu())
     return torch.cat(out)
 

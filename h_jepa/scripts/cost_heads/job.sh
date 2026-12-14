@@ -22,8 +22,10 @@ else NS=$H/$TAG; LAT=$H/latents/${TAG}_train; fi
 CKPT_DIR=$H/ckpts/$ENV/$TAG
 ckpt() { echo "$CKPT_DIR/seed$1/${TAG}_object.ckpt"; }
 case $ENV in
-  pusht) TRAIN_H5=pusht_expert_train.h5; VAL_H5=pusht_expert_val.h5; GOAL_STEPS=15 ;;
+  # Push-T heads read episodes 0..1999 only: episodes 2000..2199 hold the development tasks
+  pusht) TRAIN_H5=pusht_expert_train.h5; VAL_H5=pusht_expert_val.h5; GOAL_STEPS=15; MAX_EPISODES=${MAX_EPISODES:-2000} ;;
   cube)  TRAIN_H5=cube_single_expert_train.h5; VAL_H5=cube_single_expert_val.h5; GOAL_STEPS=4 ;;
+  ant)   TRAIN_H5=visual_antmaze_medium_explore_stitch_train.h5; VAL_H5=visual_antmaze_medium_stitch_val.h5; GOAL_STEPS=5 ;;
   *) echo "unknown ENV $ENV"; exit 2 ;;
 esac
 export MUJOCO_GL=${MUJOCO_GL:-egl}
@@ -32,7 +34,8 @@ kind=$1; shift
 case $kind in
   encode)
     if [ "$ENV" != pusht ]; then  # other train sets are read in place (see the README, 3.1)
-      python encode_latents.py --h5 "$H/$TRAIN_H5" --out "$LAT" --env "$ENV" \
+      IMG=224; if [ "$ENV" = ant ]; then IMG=64; fi
+      python encode_latents.py --h5 "$H/$TRAIN_H5" --out "$LAT" --env "$ENV" --img-size $IMG \
         --ckpt-dir "$CKPT_DIR" --seeds ${SEEDS:-42 43 44} --max-episodes "${MAX_EPISODES:-4000}"
       exit 0
     fi
@@ -50,9 +53,15 @@ case $kind in
     config=$1; seed=$2; head=$3; name=$4; shift 4   # remaining args: extra Hydra overrides
     # a trained head name (heads/<name>/seed<seed>/head.pt) instead of l2 / level2 / a path
     # also behind a prefix: sum:<name> (L2 + head), query<k>:<name> (query head under query k)
-    pre=""; case $head in sum:*|query[0-9]:*) pre=${head%%:*}:; head=${head#*:} ;; esac
-    if [ -f "$NS/heads/$head/seed$seed/head.pt" ]; then head="$NS/heads/$head/seed$seed/head.pt"; fi
-    head=$pre$head
+    # prefixes stack: sum:query2:<name> is L2 + the query head under query 2
+    # ens:<a>+<b>+<c> (mean cost of the heads) and ensp: (mean + std): each name is resolved
+    # sq:<name> and sqrt:<name> raise the cost of the head to the power 2 or 0.5 (sqrt:l2 is the L2 norm)
+    pre=""; while case $head in sum:*|sumw[0-9]*:*|query[0-9]:*|ens:*|ensp:*|sq:*|sqrt:*) true ;; *) false ;; esac; do pre=$pre${head%%:*}:; head=${head#*:}; done
+    r=""; for h in ${head//+/ }; do
+      if [ -f "$NS/heads/$h/seed$seed/head.pt" ]; then h="$NS/heads/$h/seed$seed/head.pt"; fi
+      r=$r${r:++}$h
+    done
+    head=$pre$r
     python eval.py --config-name "$config" seed="$seed" policy="$(ckpt "$seed")" \
       ++cost_head="$head" output.dir="$NS/results/plan/$name/seed$seed" "$@"
     ;;
@@ -64,10 +73,12 @@ case $kind in
   diag)
     # diag <seed> [tag=<tag>] <name=spec>... -> results/diag/seed<seed>[_<tag>].json
     seed=$1; shift
+    if [ "$ENV" = ant ]; then echo "diag is not ported to AntMaze (proprio stream)"; exit 2; fi
     tag=""
     if [[ "${1:-}" == tag=* ]]; then tag="_${1#tag=}"; shift; fi
     args=()
-    for spec in "$@"; do args+=(--head "$spec"); done
+    # an argument that starts with -- is an option of cost_diagnostic.py (--grad-segments=256)
+    for spec in "$@"; do case $spec in --*) args+=("$spec") ;; *) args+=(--head "$spec") ;; esac; done
     python cost_diagnostic.py --ckpt-dir "$CKPT_DIR" --seed "$seed" --val-h5 "$H/$VAL_H5" \
       --goal-steps "${GOAL_STEPS_OVERRIDE:-$GOAL_STEPS}" \
       --rank-latents "$LAT" --out "$NS/results/diag/seed$seed$tag.json" "${args[@]}"
@@ -143,6 +154,51 @@ case $kind in
     seed=$1
     python cost_probe.py --ckpt-dir "$CKPT_DIR" --seed "$seed" --env "$ENV" --latents "$LAT" \
       --val-h5 "$H/$VAL_H5" --out "$NS/results/probe/seed$seed.json"
+    ;;
+  devtasks)
+    # devtasks [conf]: 50 development tasks, or with "conf" 50 confirmation tasks. Both sets are
+    # disjoint from each other, from the test tasks and from the episodes the heads are trained on
+    # -> $H/dev_tasks/<env>_dev50.pt or <env>_conf50.pt (kept if already there)
+    SET=${1:-dev}; TSEED=2026; if [ "$SET" = conf ]; then TSEED=2027; fi
+    OUT=$H/dev_tasks/${ENV}_${SET}50.pt; mkdir -p "$H/dev_tasks"
+    if [ -s "$OUT" ]; then echo "$OUT exists"; exit 0; fi
+    case $ENV in
+      pusht)  # train episodes 2000..2199 (heads read 0..1999): 2000..2099 for dev, 2100..2199 for conf
+        T=$H/tmp_pusht; mkdir -p "$T"
+        if [ ! -s "$H/pusht_expert_dev.h5" ]; then
+          rm -f "$T/pusht_expert_train.h5"
+          curl -sfL --retry 8 --retry-all-errors --retry-delay 20 -C - -o "$T/train.h5.zst" \
+            https://huggingface.co/datasets/quentinll/lewm-pusht/resolve/main/pusht_expert_train.h5.zst
+          unzstd -q -f --rm "$T/train.h5.zst" -o "$T/pusht_expert_train.h5"
+          python scripts/cost_heads/subset_h5.py "$T/pusht_expert_train.h5" "$H/pusht_expert_dev.h5" 2000 2200
+        fi
+        rm -rf "$T"
+        [ -s "$H/pusht_expert_devtasks.h5" ] || python scripts/cost_heads/subset_h5.py "$H/pusht_expert_dev.h5" "$H/pusht_expert_devtasks.h5" 0 100
+        [ -s "$H/pusht_expert_conftasks.h5" ] || python scripts/cost_heads/subset_h5.py "$H/pusht_expert_dev.h5" "$H/pusht_expert_conftasks.h5" 100 200
+        python eval.py --config-name pusht_flat policy=random load_eval_trajs_path=null \
+          eval.goal_offset_steps=75 eval.dataset_name=pusht_expert_${SET}tasks seed=$TSEED \
+          dump_eval_trajs_path="$OUT"
+        ;;
+      ant)  # same generator as the test tasks (README 3.2), another seed
+        if [ ! -d "$H/ogbench_experts/ant" ]; then
+          mkdir -p "$H/ogbench_experts"
+          wget -qO- https://rail.eecs.berkeley.edu/datasets/ogbench/experts.tar.gz \
+            | tar xz -C "$H/ogbench_experts" --strip-components=1 experts/ant
+        fi
+        # the wrapper lets the venv's jax read the expert pickle (saved by an older jax)
+        python scripts/cost_heads/jax_pickle_compat.py scripts/generate_maze_expert_grid_eval_tasks.py --config-name ant_flat \
+          --output-path "$OUT" --d-low 3 --d-high 3 --num-episodes 50 --rollout-budget 125 --seed $TSEED
+        ;;
+      cube)  # conf only: train episodes 4000..4199, unread by the heads (0..3999) and below the
+        # first episode of the development tasks (4206); same recipe as the test tasks (README 3.2)
+        if [ "$SET" != conf ]; then echo "cube_dev50.pt was built by hand"; exit 2; fi
+        [ -s "$H/cube_single_expert_conf.h5" ] || python scripts/cost_heads/subset_h5.py "$H/$TRAIN_H5" "$H/cube_single_expert_conf.h5" 4000 4200
+        python scripts/generate_dataset_eval_trajs.py --config-name cube_flat \
+          --dataset-name cube_single_expert_conf --traj-sampling-mode cube_pickup_centered \
+          --goal-offset-steps 20 --eval-budget 50 --seed $TSEED --output-path "$OUT"
+        ;;
+      *) echo "no devtasks recipe for $ENV"; exit 2 ;;
+    esac
     ;;
   *) echo "unknown job kind $kind"; exit 2 ;;
 esac

@@ -77,6 +77,39 @@ class ProjHead(CostHead):
         return (self.net(z) - self.net(g)).pow(2).sum(-1)
 
 
+class SlowHead(CostHead):
+    """||W^T (z - g)||^2, W a fixed (D, d) matrix: the d slowest linear directions of the latent
+    (train_cost_head.slow_basis). No label, no training."""
+    name = 'slow'
+
+    def __init__(self, basis):
+        super().__init__()
+        self.proj = nn.Linear(basis.shape[0], basis.shape[1], bias=False).requires_grad_(False)
+        self.proj.weight.copy_(basis.T)
+
+    def embed(self, z):
+        return self.proj(z)
+
+    def pair_cost(self, z, g):
+        return (self.proj(z) - self.proj(g)).pow(2).sum(-1)
+
+
+class KnnHead(CostHead):
+    """||z - g||^2 + lam * min_b ||z - b||^2, b in a fixed bank (n, D) of encoded train latents:
+    the second term keeps the predicted latent close to the data. No label, no training."""
+    name = 'knn'
+
+    def __init__(self, bank, lam=1.0):
+        super().__init__()
+        self.register_buffer('bank', bank.float().clone())
+        self.lam = lam
+
+    def pair_cost(self, z, g):
+        flat = z.reshape(-1, z.shape[-1]).float()  # by chunks: the planner sends every candidate at once
+        d = torch.cat([torch.cdist(flat[k:k + 4096], self.bank).min(1).values for k in range(0, len(flat), 4096)])
+        return (z - g).pow(2).sum(-1) + self.lam * d.pow(2).reshape(z.shape[:-1]).to(z.dtype)
+
+
 class Level2Head(CostHead):
     name = 'level2'
 
@@ -155,6 +188,46 @@ class GCIVLHead(CostHead):
         return -(v1 + v2) / 2
 
 
+class HilpHead(CostHead):
+    """Hilbert representation (HILP, Park et al. 2024): V(z, g) = -||phi(z) - phi(g)||, two
+    phi networks trained with the GCIVL loss; the cost is the mean of the two distances."""
+    name = 'hilp'
+
+    def __init__(self, in_dim=192, hidden=512, out_dim=32):
+        super().__init__()
+        self.phi1 = mlp(in_dim, hidden, out_dim, depth=3)
+        self.phi2 = mlp(in_dim, hidden, out_dim, depth=3)
+
+    def values(self, z, g):
+        d1 = ((self.phi1(z) - self.phi1(g)).pow(2).sum(-1) + 1e-6).sqrt()
+        d2 = ((self.phi2(z) - self.phi2(g)).pow(2).sum(-1) + 1e-6).sqrt()
+        return -d1, -d2
+
+    def embed(self, z):
+        return self.phi1(z)
+
+    def pair_cost(self, z, g):
+        v1, v2 = self.values(z, g)
+        return -(v1 + v2) / 2
+
+
+class CrlHead(CostHead):
+    """Contrastive RL with a metric critic f(z, g) = -||phi(z) - psi(g)|| (Eysenbach et al.
+    2022, metric variant): phi encodes the state, psi the goal; the cost is the distance."""
+    name = 'crl'
+
+    def __init__(self, in_dim=192, hidden=512, out_dim=64):
+        super().__init__()
+        self.phi = mlp(in_dim, hidden, out_dim, depth=3)
+        self.psi = mlp(in_dim, hidden, out_dim, depth=3)
+
+    def embed(self, z):
+        return self.phi(z)
+
+    def pair_cost(self, z, g):
+        return ((self.phi(z) - self.psi(g)).pow(2).sum(-1) + 1e-6).sqrt()
+
+
 class QueryHead(CostHead):
     """Configurable cost: h(z, q) with a FiLM-conditioned MLP, q the index of a query
     (0 object, 1 agent or arm, 2 everything). The cost uses self.query; the
@@ -191,9 +264,10 @@ class SumHead(CostHead):
     argmin), but the relative scale of the two terms of a sum does."""
     name = 'sum'
 
-    def __init__(self, inner: CostHead):
+    def __init__(self, inner: CostHead, w: float = 1.0):
         super().__init__()
         self.inner = inner
+        self.w = w  # weight of the head term after the median division ('sumw<w>:' prefix; 1 = 'sum:')
         self.register_buffer('scale', torch.zeros(2))
 
     def embed(self, z):
@@ -206,7 +280,44 @@ class SumHead(CostHead):
             with torch.no_grad():
                 self.scale[0] = l2.detach().float().median()
                 self.scale[1] = c.detach().float().abs().median().clamp_min(1e-8)
-        return l2 / self.scale[0] + c / self.scale[1]
+        return l2 / self.scale[0] + self.w * c / self.scale[1]
+
+
+class EnsHead(CostHead):
+    """Ensemble of saved heads (same loss, different training seeds): mean of the members' costs,
+    plus lam times their standard deviation (the heads' disagreement, large on latents far from
+    their training set)."""
+    name = 'ens'
+
+    def __init__(self, heads, lam=0.0):
+        super().__init__()
+        self.heads = nn.ModuleList(heads)
+        self.lam = lam
+
+    def embed(self, z):
+        return self.heads[0].embed(z)
+
+    def pair_cost(self, z, g):
+        c = torch.stack([h.pair_cost(z, g) for h in self.heads])
+        if not self.lam:
+            return c.mean(0)
+        return c.mean(0) + self.lam * (c.var(0) + 1e-8).sqrt()
+
+
+class PowHead(CostHead):
+    """inner cost raised to a power ('sq:' 2, 'sqrt:' 0.5). The order of the candidates at one step
+    is kept; the sum over the cost window and the relative early stop of the solver are not."""
+    name = 'pow'
+
+    def __init__(self, inner: CostHead, p: float):
+        super().__init__()
+        self.inner, self.p = inner, p
+
+    def embed(self, z):
+        return self.inner.embed(z)
+
+    def pair_cost(self, z, g):
+        return (self.inner.pair_cost(z, g).clamp_min(0) + 1e-6).pow(self.p)
 
 
 def install_cost_head(jepa, head: CostHead):
@@ -248,7 +359,9 @@ class OnLevel2(CostHead):
 
 def build_head(spec: str, hjepa=None, device='cpu'):
     """spec: 'l2', 'level2' (needs the full HJEPA), a path to a saved head (torch.save),
-    'sum:<path>' (L2 + that head) or 'query<k>:<path>' (a QueryHead under query k).
+    'sum:<path>' (L2 + that head), 'sumw<w>:<path>' (L2 + w times that head), 'query<k>:<path>' (a QueryHead under query k),
+    'sq:<spec>' / 'sqrt:<spec>' (PowHead: that cost to the power 2 or 0.5) or
+    'ens:<path>+<path>...' / 'ensp:...' (EnsHead: mean cost of the heads, plus their std for ensp).
     A saved head with on_level2=True was trained on level-2 latents and is wrapped in OnLevel2
     (needs the full HJEPA)."""
     if spec == 'l2':
@@ -259,6 +372,15 @@ def build_head(spec: str, hjepa=None, device='cpu'):
         return hjepa.jepas[0].curv_head
     if spec.startswith('sum:'):  # L2 + the head saved at this path
         return SumHead(build_head(spec[4:], hjepa, device))
+    m = re.match(r'sumw([0-9.]+):(.+)', spec)
+    if m:  # 'sumw0.3:<path>': L2 + 0.3 times the head (each divided by its median first)
+        return SumHead(build_head(m.group(2), hjepa, device), float(m.group(1)))
+    for pre, p in (('sq:', 2.0), ('sqrt:', 0.5)):  # the cost of this head, squared or square-rooted
+        if spec.startswith(pre):
+            return PowHead(build_head(spec[len(pre):], hjepa, device), p)
+    if spec.startswith(('ens:', 'ensp:')):  # 'ens:<path>+<path>...' mean cost, 'ensp:' mean + std
+        pre, paths = spec.split(':', 1)
+        return EnsHead([build_head(q, hjepa, device) for q in paths.split('+')], lam=float(pre == 'ensp'))
     m = re.match(r'query(\d+):(.+)', spec)
     if m:  # a saved QueryHead evaluated under query <k>
         head = build_head(m.group(2), hjepa, device)
