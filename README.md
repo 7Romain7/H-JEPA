@@ -1,21 +1,111 @@
 # PSC X2025 : coûts de planification sur un world model JEPA
 
-Ce dépôt réunit le code, les résultats et les documents de notre projet
-scientifique collectif. Il part d'un fork de [H-JEPA](docs/README_H-JEPA.md) dont
-nous reprenons le code. Nous cherchons quel coût planifie le mieux quand le
-world model est gelé, en essayant de comprendre d'où vient l'écart. Le coût de
-référence est la distance L2 entre le latent prédit et le latent du but.
+Ce dépôt réunit le code et les comptes rendus de notre projet scientifique
+collectif. Il part d'un fork de [H-JEPA](docs/README_H-JEPA.md) dont
+nous reprenons le code. Ce qui suit décrit l'état au 14 décembre 2026.
 
-## Par où commencer
+## Le sujet
+
+Un world model JEPA encode chaque image en un vecteur appelé latent, puis prédit
+le latent qui suivra une suite d'actions. Pour atteindre un goal donné sous forme
+d'image, le planner cherche la suite d'actions dont le latent prédit à la fin est
+le plus proche du latent du goal. Cette proximité est le coût de planification,
+qui vaut par défaut la distance L2 entre les deux latents.
+
+Nous cherchons si un autre coût planifie mieux quand tout le reste est fixé. Le
+world model est gelé, ce qui veut dire que ni son encodeur ni son prédicteur ne
+sont réentraînés. Le planner garde lui aussi ses réglages d'origine. Une tête de coût
+est un petit réseau entraîné sur les latents gelés pour remplacer le L2 ou s'y
+ajouter. La plupart n'utilisent aucune information sur l'état du simulateur ;
+celles qui lisent cet état, comme la position de l'agent ou de l'objet, servent
+de référence supervisée.
+
+## Montage
+
+Les world models sont les checkpoints publiés avec H-JEPA, que nous n'avons pas
+entraînés nous-mêmes, à raison de trois seeds par environnement (42, 43 et 44).
+Le travail actuel porte sur LeWM, le world model à un seul niveau sur lequel
+H-JEPA est construit, alors que le premier tour utilisait le niveau 1 d'un H-JEPA
+à deux niveaux. Le planner est la descente de gradient des configs `<env>_flat`.
+
+| Environnement | Tâche |
+|---|---|
+| Push-T | pousser un bloc en T jusqu'à la position et l'orientation du goal |
+| OGBench Cube | déplacer un cube avec un bras robotique |
+| Visual AntMaze | amener un robot à quatre pattes jusqu'à une case d'un labyrinthe |
+
+Un success rate est la part des 50 tâches réussies, moyennée sur les trois
+seeds. Comme on règle facilement un coût sur les tâches qui servent à le juger,
+chaque environnement a deux jeux de 50 tâches tirés d'épisodes que les têtes
+n'ont pas vus. Les réglages se font sur le jeu de développement, puis seul un
+coût qui y bat le L2 passe sur le jeu de confirmation, sur lequel rien n'est
+réglé. Un coût bat le L2 quand l'intervalle à 95 % de son écart au L2, mesuré
+tâche par tâche, reste au-dessus de 0.
+
+## Résultats
+
+Sur Visual AntMaze, des têtes sans label d'état battent nettement le L2 et la
+confirmation le maintient. Sur le jeu de confirmation, la tête de Hilbert (HILP)
+atteint 59,3 % et la tête qui ne garde que les 8 directions les plus lentes du
+latent 52,0 %, contre 15,3 % pour le L2. Une tête supervisée qui lit la position
+du robot y fait 62,0 %, si bien qu'une tête sans label approche le niveau
+supervisé.
+
+Sur Push-T, seule la somme du L2 et d'une tête GCIVL bat le L2 en
+développement, pour une graine d'entraînement de la tête sur trois et sans
+confirmation à ce jour. Sur Cube aucun coût ne bat le L2, pas même une tête
+supervisée qui lit l'état du simulateur.
+
+Le premier tour, sur Push-T et Cube seuls, n'avait trouvé aucune tête qui batte
+nettement le L2. Le diagnostic offline, qui note un coût sur des trajectoires
+expertes sans lancer le planner, y classait les têtes dans un ordre que le
+planning ne confirme pas. Sur les tâches de test de Push-T, une
+baseline supervisée qui lit la position du bloc et de l'agent atteignait 64,7 %
+contre 38,0 % pour le L2.
+
+Presque toutes les têtes n'ont qu'une graine d'entraînement, alors que l'écart
+au L2 d'une même tête varie de 1 à 19 points d'une graine à l'autre sur Push-T.
+Comme les tâches d'AntMaze sont toutes à trois cases du goal, rien ne dit encore
+ce que deviennent ces écarts pour des goals plus lointains. Deux passages du L2
+sur les mêmes tâches diffèrent déjà de quelques points, ce qui rend illisible un
+écart de cet ordre. Les chiffres du premier tour sur
+LeWM ont enfin été obtenus avec un ancien code retiré depuis et n'ont pas été
+refaits.
+
+## Documents
 
 | Document | Contenu |
 |---|---|
-| [`docs/CADRE_COMMUN.md`](docs/CADRE_COMMUN.md) | ce qui est gelé, ce qu'une tête de coût a le droit de faire, l'échelle d'évaluation, les arms à répartir |
-| [`docs/COST_HEADS.md`](docs/COST_HEADS.md) | têtes de coût sur le niveau 1 d'un H-JEPA à deux niveaux, Push-T, planners GD, CEM et iCEM |
-| [`docs/COST_HEADS_LEWM.md`](docs/COST_HEADS_LEWM.md) | les mêmes têtes sur LeWM à plat, Push-T et OGBench Cube, avec une tête à query et un linear probe |
-| [`docs/COMPARAISON_COST_HEADS.md`](docs/COMPARAISON_COST_HEADS.md) | les deux montages côte à côte |
-| [`docs/BASELINE_SUPERVISEE.md`](docs/BASELINE_SUPERVISEE.md) | coût qui lit l'état du simulateur à travers une tête supervisée, protocole et résultats sur Push-T |
-| [`docs/COUTS_LEWM_TROIS_ENVS.md`](docs/COUTS_LEWM_TROIS_ENVS.md) | têtes de coût sur LeWM gelé pour Push-T, Cube et Visual AntMaze, avec tâches de développement et de confirmation et écart apparié au L2 |
+| [`docs/COUTS_LEWM_TROIS_ENVS.md`](docs/COUTS_LEWM_TROIS_ENVS.md) | résultats actuels sur LeWM : protocole, description de chaque tête, tableaux des trois environnements, commandes pour refaire un run, limites |
+| [`docs/BASELINE_SUPERVISEE.md`](docs/BASELINE_SUPERVISEE.md) | coût qui lit l'état du simulateur à travers une tête supervisée, sur Push-T |
+| [`docs/COST_HEADS.md`](docs/COST_HEADS.md) | premier tour sur le niveau 1 d'un H-JEPA à deux niveaux, Push-T, planners GD, CEM et iCEM |
+| [`docs/COST_HEADS_LEWM.md`](docs/COST_HEADS_LEWM.md) | premier tour sur LeWM, Push-T et Cube, avec une tête à query et un linear probe |
+| [`docs/PREMIER_TOUR.md`](docs/PREMIER_TOUR.md) | synthèse du premier tour sur les deux world models |
+| [`docs/TABLEAU_PUSHT_PREMIER_TOUR.md`](docs/TABLEAU_PUSHT_PREMIER_TOUR.md) | tableau complet du premier tour sur Push-T |
+
+## Refaire les résultats
+
+1. Installer l'environnement puis télécharger les jeux de données, les tâches
+   de test et les checkpoints en suivant les sections 1, 3.1, 3.2 et 3.4 du
+   [README d'origine](docs/README_H-JEPA.md). Les checkpoints LeWM sont les
+   dossiers `<env>_lewm` parmi les modèles de la section 3.4. Tout est rangé
+   sous `$HJEPA_HOME`.
+2. Lancer les jobs avec `h_jepa/scripts/cost_heads/job.sh`, qui lit
+   l'environnement et le world model dans les variables `ENV` et `MODEL`. Il
+   encode les latents gelés, fabrique les tâches de développement et de
+   confirmation, entraîne une tête puis lance le planning. Chaque job demande un
+   GPU. La suite exacte des commandes est dans la section « Refaire un run » de
+   [`docs/COUTS_LEWM_TROIS_ENVS.md`](docs/COUTS_LEWM_TROIS_ENVS.md).
+3. Calculer les tableaux avec `paired_table.py` à partir des dossiers de
+   résultats écrits sous `$HJEPA_HOME`, par exemple pour AntMaze :
+
+```bash
+python h_jepa/scripts/cost_heads/paired_table.py $HJEPA_HOME/ant_lewm/results/plan_dev --paired
+python h_jepa/scripts/cost_heads/paired_table.py $HJEPA_HOME/ant_lewm/results/plan_conf --paired
+```
+
+Les fichiers bruts de nos runs, dont sont tirés les tableaux des documents,
+ne sont pas versionnés, pas plus que les têtes entraînées.
 
 ## Où est quoi
 
@@ -24,42 +114,10 @@ référence est la distance L2 entre le latent prédit et le latent du but.
 | `h_jepa/cost_heads.py` | les têtes de coût, branchées dans `planning_eval.py` par l'option `++cost_head=` |
 | `h_jepa/encode_latents.py`, `train_cost_head.py` | cache des latents gelés et entraînement des têtes |
 | `h_jepa/cost_diagnostic.py`, `cost_probe.py` | diagnostic offline et linear probe |
-| `h_jepa/scripts/cost_heads/job.sh` | point d'entrée de tous les jobs, pour un environnement `ENV` et un world model `MODEL` |
-| `h_jepa/scripts/cost_heads/paired_table.py` | tableau de planning, success rate moyen ± erreur standard par coût, écart apparié au baseline avec `--paired` |
+| `h_jepa/scripts/cost_heads/job.sh` | point d'entrée de tous les jobs |
+| `h_jepa/scripts/cost_heads/paired_table.py` | tableau de planning, success rate moyen ± erreur standard par coût, écart apparié au L2 avec `--paired` |
 | `stable_worldmodel/solver/cem.py` | planner CEM ajouté par nous |
-| `results/cost_heads/<env>/` | résultats sur le niveau 1 de `<env>_hjepa_l2` |
-| `results/cost_heads_lewm/<env>/` | résultats sur LeWM à plat |
-| `checkpoints/cost_heads/` | têtes entraînées du premier montage |
-
-Dans les deux arborescences de résultats, un run de planning est rangé sous
-`plan/<planner>_<tête>/seed<s>/metrics.yaml`. Les runs sur LeWM gelé des trois
-environnements sont sous `plan_dev/` et `plan_conf/`, selon le jeu de tâches.
-Le tableau d'un environnement s'obtient par
-
-```bash
-python h_jepa/scripts/cost_heads/paired_table.py results/cost_heads_lewm/pusht/plan
-python h_jepa/scripts/cost_heads/paired_table.py results/cost_heads_lewm/ant/plan_dev --paired
-```
-
-## Où on en est
-
-Sur Visual AntMaze, des têtes de coût sans label d'état battent le L2 sur des
-tâches de développement puis sur un jeu de tâches réservé à la confirmation,
-où la tête de Hilbert fait 59,3 % et la tête qui garde les directions lentes du
-latent 46,7 % contre 15,3 % pour le L2. Sur Push-T seule une graine
-d'entraînement d'une somme du L2 et d'une tête GCIVL bat le L2, sans
-confirmation à ce jour, tandis que sur Cube aucun coût ne le bat, pas même une
-tête supervisée qui lit l'état du simulateur. Le détail est dans
-[`docs/COUTS_LEWM_TROIS_ENVS.md`](docs/COUTS_LEWM_TROIS_ENVS.md).
-
-Les montages précédents, sur Push-T et Cube seuls, n'avaient trouvé aucune tête
-qui batte nettement le L2. Le diagnostic offline demandé par le tuteur y classe
-les têtes dans un ordre que le planning ne confirme pas. Sur les tâches de test
-de Push-T, une baseline supervisée atteint 64,7 % contre 38,0 % pour le L2.
-
-Le code est commun aux deux montages depuis le 1er décembre 2026. Les résultats
-du second montage ont en revanche été obtenus avec l'ancien dossier `psc/`,
-retiré depuis. Ils n'ont pas encore été refaits avec le code actuel.
+| `docs/` | documents de résultats, en français pour les nôtres |
 
 ## Code de départ
 
@@ -69,13 +127,3 @@ Le code d'entraînement et de planification vient de H-JEPA (Zhang, Terver et al
 données et l'entraînement des world models que nous gelons ensuite. Les documents
 `docs/RESULTS.md` et `docs/SLURM.md` viennent aussi du dépôt d'origine, ce qui
 explique qu'ils soient en anglais. Le tout reste sous licence MIT (voir `LICENSE`).
-
-## Règles du dépôt
-
-Le travail se fait sur des branches de ce dépôt et revient sur `main`. Aucune
-pull request ni issue ne doit partir vers le dépôt d'origine des auteurs de
-H-JEPA. GitHub le propose comme cible par défaut, il faut donc vérifier le
-champ « base repository » avant de créer une pull request.
-
-Les figures reprises d'articles et les rapports qui en contiennent ne sont pas
-versionnés ici.

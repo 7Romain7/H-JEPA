@@ -1,9 +1,8 @@
 # Baseline supervisée
 
-Le tuteur a demandé une baseline « supervisée » à côté des têtes du protocole.
-Nous l'avons comprise comme un coût qui lit l'état du simulateur à travers une
-tête entraînée avec cet état pour label. Cette lecture reste à lui faire
-confirmer.
+La baseline « supervisée » se place à côté des têtes du protocole. C'est un
+coût qui lit l'état du simulateur à travers une tête entraînée avec cet état
+pour label.
 
 ## Principe
 
@@ -75,8 +74,8 @@ bash $J plan pusht_flat 42 sup_tout gd_sup_tout
 
 ## Résultats sur Push-T
 
-Success rate en planning (%), 50 tâches par seed. Les fichiers sont dans
-`results/cost_heads_lewm/pusht/plan/gd_sup_<cibles>/`.
+Success rate en planning (%), 50 tâches par seed. Les fichiers, non versionnés, sont rangés
+sous `results/cost_heads_lewm/pusht/plan/gd_sup_<cibles>/`.
 
 | Coût | Seed 42 | Seed 43 | Seed 44 | Moyenne ± erreur standard |
 |---|---|---|---|---|

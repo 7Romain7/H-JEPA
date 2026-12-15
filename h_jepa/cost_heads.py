@@ -16,7 +16,7 @@ Heads:
                 sparse reward "goal reached" (OGBench GCIVL).
   QueryHead     ||h(z, q) - h(g, q)||^2, h conditioned on a query q by FiLM and trained
                 contrastively on simulator-state factors (configurable cost, written from
-                our tutor's description of ConfigWM).
+                a description of ConfigWM).
   SumHead       L2 + another head, each divided by its median (combined cost).
 """
 

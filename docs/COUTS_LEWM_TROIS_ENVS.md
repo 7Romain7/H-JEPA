@@ -288,7 +288,7 @@ soit +2,0 [-8,7 ; +13,3]. Trois rejeux du L2 au réglage standard (`gd_l2_r1`, `
 
 ## Fichiers
 
-Les success rates par tâche de chaque run sont sous
+Les success rates par tâche de chaque run, non versionnés, sont rangés sous
 `results/cost_heads_lewm/<env>/plan_dev/<run>/seed<s>/metrics.yaml` et
 `results/cost_heads_lewm/<env>/plan_conf/<run>/seed<s>/metrics.yaml`, y compris les runs sur moins
 de trois seeds : 23 runs de développement sur AntMaze, 54 sur Push-T et 97 sur Cube. Chaque

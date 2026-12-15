@@ -216,7 +216,7 @@ world model avec tête est planifié deux fois en GD : coût dans h (`gd_wm6_…
 | λ_SIGReg 1 | 5 | 0.82 / 0.83 | 0.51 / 0.64 | 0.76 / 0.64 ; 0.77 / 0.67 | 80.2 ; 77.3 | 23.6 ± 3.5 | 28.8 ± 2.9 |
 
 Lignes λ_SIGReg : diagnostic « dans h / L2 dans z » ; effective rank de h (/128) puis de z (/192).
-Moyenne ± erreur standard sur les seeds. Tableau complet : `results/cost_heads/pusht/tableau_pusht.md`.
+Moyenne ± erreur standard sur les seeds. Tableau complet : [`TABLEAU_PUSHT_PREMIER_TOUR.md`](TABLEAU_PUSHT_PREMIER_TOUR.md).
 
 GD par seed (42 / 43 / 44 / 45 / 46, coût dans h puis L2 dans z) :
 
@@ -255,7 +255,7 @@ dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; i
 
 - **World model gelé** : checkpoints publiés `pusht_hjepa_l2` (seeds 42/43/44), téléchargés par
   `hjepa_setup.sh` (non versionnés ici).
-- **Têtes entraînées** : `checkpoints/cost_heads/pusht/<tête>/seed<s>/` (24 têtes, 54 Mo), avec
+- **Têtes entraînées** : `checkpoints/cost_heads/pusht/<tête>/seed<s>/` (24 têtes, 54 Mo, non versionnées), avec
   `head.pt` (module complet, `torch.save`), `args.json` (hyperparamètres) et `metrics.jsonl`
   (pertes et effective rank pendant l'entraînement). La seed de la tête = la seed du world model
   dont elle utilise les latents. Chargement : `build_head('<chemin>/head.pt')` (`h_jepa/cost_heads.py`,
@@ -264,7 +264,7 @@ dimanche à lundi par le nettoyage de la DSI, pendant leur dernière époque ; i
 - **World models entraînés conjointement** : `checkpoints/wm_joint/<nom>/seed<s>/<nom>_object.ckpt`
   (15 checkpoints `wm_*` de la série à 3 époques et 27 `wm6_*` de la série à 6 époques, 93–95 Mo
   chacun, non versionnés : `.gitignore`). Ils sont chargeables comme
-  `policy=` dans `eval.py` ; journaux d'entraînement dans `results/cost_heads/pusht/wm_runs/`.
+  `policy=` dans `eval.py` ; journaux d'entraînement dans `results/cost_heads/pusht/wm_runs/`, non versionnés eux non plus.
 
 ## Reproduire
 

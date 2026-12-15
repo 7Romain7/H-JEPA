@@ -41,3 +41,9 @@ h_jepa/unit_tests/
 
 # world models trained jointly (93 MB each), kept on the PC only
 checkpoints/wm_joint/
+
+# raw results and trained heads, kept locally
+/results/
+/checkpoints/
+/docs/CADRE_COMMUN.md
+/docs/COMPARAISON_COST_HEADS.md

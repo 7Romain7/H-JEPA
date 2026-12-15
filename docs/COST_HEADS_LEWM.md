@@ -1,7 +1,7 @@
 # Têtes de coût sur LeWM à plat, Push-T et Cube
 
-Résultats du second montage du protocole du tuteur. La comparaison avec le
-premier est dans [`COMPARAISON_COST_HEADS.md`](COMPARAISON_COST_HEADS.md).
+Résultats du second montage du premier tour. La synthèse des deux montages est
+dans [`PREMIER_TOUR.md`](PREMIER_TOUR.md).
 
 ## D'où viennent ces chiffres
 
@@ -45,7 +45,7 @@ Les sorties vont dans `$HJEPA_HOME/cube_lewm/`.
 
 ## Résultats
 
-Les fichiers bruts sont dans `results/cost_heads_lewm/<env>/`, avec la même
+Les fichiers bruts, non versionnés, sont rangés sous `results/cost_heads_lewm/<env>/` avec la même
 arborescence que `results/cost_heads/`. Les chemins de machine y sont remplacés
 par `$PSC_ROOT`.
 
@@ -181,8 +181,7 @@ est alors pénalisé de ne pas être au goal dès ses premières actions.
 
 ## Baseline L2 sur Visual AntMaze
 
-Le tuteur a demandé d'étendre le travail à AntMaze. Nous avons commencé par
-refaire la baseline du dépôt, avec la config `ant_flat` et les checkpoints
+Pour étendre le travail à AntMaze, nous avons commencé par refaire la baseline du dépôt, avec la config `ant_flat` et les checkpoints
 `ant_lewm` publiés.
 
 ```bash
@@ -205,7 +204,7 @@ encodés.
 ## Limites
 
 Un seul entraînement par tête et par world model, sans recherche
-d'hyperparamètres. QRL et la tête à query ont été écrits d'après le mail du
-tuteur, sans partir des codes d'origine. Toutes les évaluations de planning ont
+d'hyperparamètres. QRL et la tête à query ont été écrits d'après une
+description de la méthode, sans partir des codes d'origine. Toutes les évaluations de planning ont
 été faites sur les 50 tâches de test, le jeu de développement prévu par le cadre
 commun n'existant pas encore.
