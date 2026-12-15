@@ -1,8 +1,8 @@
 # PSC X2025 : coûts de planification sur un world model JEPA
 
 Ce dépôt réunit le code et les comptes rendus de notre projet scientifique
-collectif. Il part d'un fork de [H-JEPA](docs/README_H-JEPA.md) dont
-nous reprenons le code. Ce qui suit décrit l'état au 14 décembre 2026.
+collectif. Il part d'un fork de [H-JEPA](docs/README_H-JEPA.md) dont nous
+reprenons le code.
 
 ## Le sujet
 
@@ -14,116 +14,83 @@ qui vaut par défaut la distance L2 entre les deux latents.
 
 Nous cherchons si un autre coût planifie mieux quand tout le reste est fixé. Le
 world model est gelé, ce qui veut dire que ni son encodeur ni son prédicteur ne
-sont réentraînés. Le planner garde lui aussi ses réglages d'origine. Une tête de coût
-est un petit réseau entraîné sur les latents gelés pour remplacer le L2 ou s'y
-ajouter. La plupart n'utilisent aucune information sur l'état du simulateur ;
-celles qui lisent cet état, comme la position de l'agent ou de l'objet, servent
-de référence supervisée.
+sont réentraînés. Le planner garde lui aussi ses réglages d'origine. Une tête de
+coût est un petit réseau entraîné sur les latents gelés pour remplacer le L2 ou
+s'y ajouter.
 
-## Montage
+## D'où vient la question
 
-Les world models sont les checkpoints publiés avec H-JEPA, que nous n'avons pas
-entraînés nous-mêmes, à raison de trois seeds par environnement (42, 43 et 44).
-Le travail actuel porte sur LeWM, le world model à un seul niveau sur lequel
-H-JEPA est construit, alors que le premier tour utilisait le niveau 1 d'un H-JEPA
-à deux niveaux. Le planner est la descente de gradient des configs `<env>_flat`.
+Wang et al. ([Temporal Straightening for Latent Planning](https://arxiv.org/abs/2603.12231),
+2026) partent du constat que les trajectoires encodées par un encodeur visuel
+pré-entraîné sont souvent très courbes, si bien que la distance euclidienne entre
+deux latents représente mal la distance géodésique le long des transitions
+possibles. Ils ajoutent à l'entraînement conjoint de l'encodeur et du prédicteur
+d'un JEPA un régulariseur de courbure qui redresse localement les trajectoires
+latentes. D'après leurs expériences, ce redressement rapproche la distance
+euclidienne de la distance géodésique et stabilise le planning par gradient, avec
+un success rate nettement plus élevé sur leurs tâches d'atteinte de goal.
 
-| Environnement | Tâche |
-|---|---|
-| Push-T | pousser un bloc en T jusqu'à la position et l'orientation du goal |
-| OGBench Cube | déplacer un cube avec un bras robotique |
-| Visual AntMaze | amener un robot à quatre pattes jusqu'à une case d'un labyrinthe |
+Destrade et al. ([Value-Guided Action Planning with JEPA World Models](https://arxiv.org/abs/2601.00844),
+2025) façonnent eux aussi l'espace latent pendant l'entraînement, de sorte que
+l'opposé de la fonction de valeur conditionnée au goal soit approché par une
+distance ou une quasi-distance entre latents. Ils rapportent un planning
+nettement meilleur qu'avec un JEPA standard sur des tâches de contrôle simples.
 
-Un success rate est la part des 50 tâches réussies, moyennée sur les trois
-seeds. Comme on règle facilement un coût sur les tâches qui servent à le juger,
-chaque environnement a deux jeux de 50 tâches tirés d'épisodes que les têtes
-n'ont pas vus. Les réglages se font sur le jeu de développement, puis seul un
-coût qui y bat le L2 passe sur le jeu de confirmation, sur lequel rien n'est
-réglé. Un coût bat le L2 quand l'intervalle à 95 % de son écart au L2, mesuré
-tâche par tâche, reste au-dessus de 0.
+Comme ces deux travaux modifient l'entraînement du world model lui-même, nous
+avons voulu savoir si un coût appris à part sur un world model gelé en retrouve
+une partie des bénéfices. Ce cadre permet en outre de juger toutes les têtes sur
+un même world model avec les mêmes tâches et le même planner. Le world model
+gelé est LeWM (Maes et al., [LeWorldModel](https://arxiv.org/abs/2603.19312), 2026), un JEPA entraîné de bout
+en bout depuis les pixels avec une loss de prédiction du latent suivant et un
+régulariseur, SIGReg, qui pousse les latents vers une loi gaussienne.
 
-## Résultats
+## Les têtes de coût et leur origine
 
-Sur Visual AntMaze, des têtes sans label d'état battent nettement le L2 et la
-confirmation le maintient. Sur le jeu de confirmation, la tête de Hilbert (HILP)
-atteint 59,3 % et la tête qui ne garde que les 8 directions les plus lentes du
-latent 52,0 %, contre 15,3 % pour le L2. Une tête supervisée qui lit la position
-du robot y fait 62,0 %, si bien qu'une tête sans label approche le niveau
-supervisé.
+Les têtes sans label n'utilisent que les latents gelés et les actions des
+trajectoires d'entraînement.
 
-Sur Push-T, seule la somme du L2 et d'une tête GCIVL bat le L2 en
-développement, pour une graine d'entraînement de la tête sur trois et sans
-confirmation à ce jour. Sur Cube aucun coût ne bat le L2, pas même une tête
-supervisée qui lit l'état du simulateur.
+| Tête | Coût | Origine |
+|---|---|---|
+| `straight` | L2 dans un projecteur appris pour que les trajectoires y soient droites, régularisé par SIGReg | le redressement de Wang et al., appliqué ici à une tête sur des latents gelés au lieu du world model |
+| `hilp` | distance dans une représentation où elle suit la distance temporelle entre états, c'est-à-dire le nombre minimal de pas pour aller de l'un à l'autre | représentation de Hilbert de Park et al. ([HILP](https://arxiv.org/abs/2402.15567), 2024) |
+| `crl` | distance entre deux plongements appris par apprentissage contrastif sur les trajectoires | RL contrastif d'Eysenbach et al. ([2022](https://arxiv.org/abs/2206.07568)) |
+| `gcivl` | opposé d'une valeur conditionnée au goal, apprise par régression d'expectile avec la récompense « goal atteint » | GCIVL tel que l'implémente OGBench (Park et al., [2024](https://arxiv.org/abs/2410.20092)), dérivé d'IQL (Kostrikov et al., [2021](https://arxiv.org/abs/2110.06169)) |
+| `qrl` | valeur quasimétrique | QRL de Wang et al. ([2023](https://arxiv.org/abs/2304.01203)) |
+| `steps` | régression du logarithme du nombre de pas entre deux états | proposition de notre part, comme forme la plus simple de distance temporelle |
+| `slow` | L2 restreint aux directions du latent qui varient le moins d'un pas au suivant | proposition de notre part, sur le principe de l'analyse en composantes lentes |
+| `knn` | L2 plus la distance du latent prédit au plus proche latent du jeu d'entraînement | proposition de notre part, pour garder le plan près des données |
+| tête à query | distance sous une query qui désigne l'objet ou l'agent | écrite d'après une description de ConfigWM |
 
-Le premier tour, sur Push-T et Cube seuls, n'avait trouvé aucune tête qui batte
-nettement le L2. Le diagnostic offline, qui note un coût sur des trajectoires
-expertes sans lancer le planner, y classait les têtes dans un ordre que le
-planning ne confirme pas. Sur les tâches de test de Push-T, une
-baseline supervisée qui lit la position du bloc et de l'agent atteignait 64,7 %
-contre 38,0 % pour le L2.
+Les têtes `sup` et `geo` lisent l'état du simulateur, comme la
+position de l'agent ou la longueur du plus court chemin dans le labyrinthe.
+Elles indiquent ce qu'un meilleur coût peut espérer et ne comptent pas comme
+résultats sans label. Le préfixe `sum:` additionne le L2 et une tête.
 
-Presque toutes les têtes n'ont qu'une graine d'entraînement, alors que l'écart
-au L2 d'une même tête varie de 1 à 19 points d'une graine à l'autre sur Push-T.
-Comme les tâches d'AntMaze sont toutes à trois cases du goal, rien ne dit encore
-ce que deviennent ces écarts pour des goals plus lointains. Deux passages du L2
-sur les mêmes tâches diffèrent déjà de quelques points, ce qui rend illisible un
-écart de cet ordre. Les chiffres du premier tour sur
-LeWM ont enfin été obtenus avec un ancien code retiré depuis et n'ont pas été
-refaits.
+## Résultats en bref
 
-## Documents
+Sur Visual AntMaze, des têtes sans label battent nettement le L2 sur un jeu de
+tâches réservé à la confirmation, où la tête `hilp` atteint 59,3 % contre 15,3 %
+pour le L2. Sur Push-T et Cube aucune tête sans label ne bat encore le L2 de
+façon confirmée. Le montage, le protocole, les chiffres, les limites et la façon de
+refaire les runs sont dans [`resultats/`](resultats/README.md).
 
-| Document | Contenu |
-|---|---|
-| [`docs/COUTS_LEWM_TROIS_ENVS.md`](docs/COUTS_LEWM_TROIS_ENVS.md) | résultats actuels sur LeWM : protocole, description de chaque tête, tableaux des trois environnements, commandes pour refaire un run, limites |
-| [`docs/BASELINE_SUPERVISEE.md`](docs/BASELINE_SUPERVISEE.md) | coût qui lit l'état du simulateur à travers une tête supervisée, sur Push-T |
-| [`docs/COST_HEADS.md`](docs/COST_HEADS.md) | premier tour sur le niveau 1 d'un H-JEPA à deux niveaux, Push-T, planners GD, CEM et iCEM |
-| [`docs/COST_HEADS_LEWM.md`](docs/COST_HEADS_LEWM.md) | premier tour sur LeWM, Push-T et Cube, avec une tête à query et un linear probe |
-| [`docs/PREMIER_TOUR.md`](docs/PREMIER_TOUR.md) | synthèse du premier tour sur les deux world models |
-| [`docs/TABLEAU_PUSHT_PREMIER_TOUR.md`](docs/TABLEAU_PUSHT_PREMIER_TOUR.md) | tableau complet du premier tour sur Push-T |
-
-## Refaire les résultats
-
-1. Installer l'environnement puis télécharger les jeux de données, les tâches
-   de test et les checkpoints en suivant les sections 1, 3.1, 3.2 et 3.4 du
-   [README d'origine](docs/README_H-JEPA.md). Les checkpoints LeWM sont les
-   dossiers `<env>_lewm` parmi les modèles de la section 3.4. Tout est rangé
-   sous `$HJEPA_HOME`.
-2. Lancer les jobs avec `h_jepa/scripts/cost_heads/job.sh`, qui lit
-   l'environnement et le world model dans les variables `ENV` et `MODEL`. Il
-   encode les latents gelés, fabrique les tâches de développement et de
-   confirmation, entraîne une tête puis lance le planning. Chaque job demande un
-   GPU. La suite exacte des commandes est dans la section « Refaire un run » de
-   [`docs/COUTS_LEWM_TROIS_ENVS.md`](docs/COUTS_LEWM_TROIS_ENVS.md).
-3. Calculer les tableaux avec `paired_table.py` à partir des dossiers de
-   résultats écrits sous `$HJEPA_HOME`, par exemple pour AntMaze :
-
-```bash
-python h_jepa/scripts/cost_heads/paired_table.py $HJEPA_HOME/ant_lewm/results/plan_dev --paired
-python h_jepa/scripts/cost_heads/paired_table.py $HJEPA_HOME/ant_lewm/results/plan_conf --paired
-```
-
-Les fichiers bruts de nos runs, dont sont tirés les tableaux des documents,
-ne sont pas versionnés, pas plus que les têtes entraînées.
-
-## Où est quoi
+## Organisation du dépôt
 
 | Chemin | Contenu |
 |---|---|
+| [`resultats/`](resultats/README.md) | comptes rendus d'expériences et fichiers bruts des runs |
 | `h_jepa/cost_heads.py` | les têtes de coût, branchées dans `planning_eval.py` par l'option `++cost_head=` |
 | `h_jepa/encode_latents.py`, `train_cost_head.py` | cache des latents gelés et entraînement des têtes |
 | `h_jepa/cost_diagnostic.py`, `cost_probe.py` | diagnostic offline et linear probe |
 | `h_jepa/scripts/cost_heads/job.sh` | point d'entrée de tous les jobs |
-| `h_jepa/scripts/cost_heads/paired_table.py` | tableau de planning, success rate moyen ± erreur standard par coût, écart apparié au L2 avec `--paired` |
+| `h_jepa/scripts/cost_heads/paired_table.py` | tableaux de planning et écart apparié au L2 |
 | `stable_worldmodel/solver/cem.py` | planner CEM ajouté par nous |
-| `docs/` | documents de résultats, en français pour les nôtres |
+| `docs/` | documentation du dépôt d'origine, en anglais |
 
 ## Code de départ
 
 Le code d'entraînement et de planification vient de H-JEPA (Zhang, Terver et al.,
 2026), lui-même construit sur LeWM et stable-worldmodel. Son
 [README d'origine](docs/README_H-JEPA.md) décrit l'installation, les jeux de
-données et l'entraînement des world models que nous gelons ensuite. Les documents
-`docs/RESULTS.md` et `docs/SLURM.md` viennent aussi du dépôt d'origine, ce qui
-explique qu'ils soient en anglais. Le tout reste sous licence MIT (voir `LICENSE`).
+données et l'entraînement des world models que nous gelons ensuite. Le tout reste
+sous licence MIT (voir `LICENSE`).

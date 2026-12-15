@@ -43,7 +43,6 @@ h_jepa/unit_tests/
 checkpoints/wm_joint/
 
 # raw results and trained heads, kept locally
-/results/
 /checkpoints/
-/docs/CADRE_COMMUN.md
-/docs/COMPARAISON_COST_HEADS.md
+/resultats/CADRE_COMMUN.md
+/resultats/COMPARAISON_COST_HEADS.md

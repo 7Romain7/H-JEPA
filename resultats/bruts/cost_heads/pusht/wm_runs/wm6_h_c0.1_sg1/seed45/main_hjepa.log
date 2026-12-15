@@ -1,0 +1,122 @@
+[2026-11-28 15:52:51,889][root][INFO] - Cached 'action' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_train.h5'
+[2026-11-28 15:52:51,903][root][INFO] - Cached 'proprio' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_train.h5'
+[2026-11-28 15:52:51,923][root][INFO] - Cached 'state' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_train.h5'
+[2026-11-28 15:52:52,011][root][INFO] - Merged columns ['block_ori'] into 'block_ori' and cached it
+[2026-11-28 15:52:52,021][root][INFO] - Merged columns ['state[0:2]'] into 'agent_xy' and cached it
+[2026-11-28 15:52:52,031][root][INFO] - Merged columns ['state[2:4]'] into 'block_xy' and cached it
+[2026-11-28 15:52:52,040][root][INFO] - Merged columns ['state[5:7]'] into 'agent_vel' and cached it
+[2026-11-28 15:52:52,041][root][INFO] - Cached 'action' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_val.h5'
+[2026-11-28 15:52:52,041][root][INFO] - Cached 'proprio' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_val.h5'
+[2026-11-28 15:52:52,041][root][INFO] - Cached 'state' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_val.h5'
+[2026-11-28 15:52:52,043][root][INFO] - Merged columns ['block_ori'] into 'block_ori' and cached it
+[2026-11-28 15:52:52,043][root][INFO] - Merged columns ['state[0:2]'] into 'agent_xy' and cached it
+[2026-11-28 15:52:52,043][root][INFO] - Merged columns ['state[2:4]'] into 'block_xy' and cached it
+[2026-11-28 15:52:52,043][root][INFO] - Merged columns ['state[5:7]'] into 'agent_vel' and cached it
+[2026-11-28 15:52:56,252][gcsfs][INFO] - gcsfs experimental features enabled via GCSFS_EXPERIMENTAL_ZB_HNS_SUPPORT.
+[2026-11-28 16:13:15,208][root][INFO] - Resume checkpoint after train batch 2000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 16:35:00,736][root][INFO] - Resume checkpoint after train batch 4000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 16:52:32,724][root][INFO] - Resume checkpoint after train batch 6000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 17:04:07,204][root][INFO] - Resume checkpoint after train batch 8000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 17:15:41,688][root][INFO] - Resume checkpoint after train batch 10000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 17:27:15,750][root][INFO] - Resume checkpoint after train batch 12000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 17:38:50,265][root][INFO] - Resume checkpoint after train batch 14000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 17:50:24,325][root][INFO] - Resume checkpoint after train batch 16000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:01:58,748][root][INFO] - Resume checkpoint after train batch 18000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:13:32,822][root][INFO] - Resume checkpoint after train batch 20000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:25:06,879][root][INFO] - Resume checkpoint after train batch 22000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:36:41,145][root][INFO] - Resume checkpoint after train batch 24000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:48:15,198][root][INFO] - Resume checkpoint after train batch 26000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:51:43,095][root][INFO] - Resume checkpoint after train batch 26585 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 18:51:43,156][root][INFO] - Saved world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_epoch_1_object.ckpt
+[2026-11-28 18:59:56,121][root][INFO] - Resume checkpoint after train batch 28000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-28 19:11:30,793][root][INFO] - Resume checkpoint after train batch 30000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 08:42:08,292][root][INFO] - Cached 'action' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_train.h5'
+[2026-11-29 08:42:08,458][root][INFO] - Cached 'proprio' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_train.h5'
+[2026-11-29 08:42:08,651][root][INFO] - Cached 'state' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_train.h5'
+[2026-11-29 08:42:08,797][root][INFO] - Merged columns ['block_ori'] into 'block_ori' and cached it
+[2026-11-29 08:42:08,810][root][INFO] - Merged columns ['state[0:2]'] into 'agent_xy' and cached it
+[2026-11-29 08:42:08,824][root][INFO] - Merged columns ['state[2:4]'] into 'block_xy' and cached it
+[2026-11-29 08:42:08,837][root][INFO] - Merged columns ['state[5:7]'] into 'agent_vel' and cached it
+[2026-11-29 08:42:08,840][root][INFO] - Cached 'action' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_val.h5'
+[2026-11-29 08:42:08,840][root][INFO] - Cached 'proprio' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_val.h5'
+[2026-11-29 08:42:08,841][root][INFO] - Cached 'state' from '/tmp/joachim.bertrand/hjepa_wm/pusht_expert_val.h5'
+[2026-11-29 08:42:08,843][root][INFO] - Merged columns ['block_ori'] into 'block_ori' and cached it
+[2026-11-29 08:42:08,843][root][INFO] - Merged columns ['state[0:2]'] into 'agent_xy' and cached it
+[2026-11-29 08:42:08,843][root][INFO] - Merged columns ['state[2:4]'] into 'block_xy' and cached it
+[2026-11-29 08:42:08,843][root][INFO] - Merged columns ['state[5:7]'] into 'agent_vel' and cached it
+[2026-11-29 08:42:18,370][gcsfs][INFO] - gcsfs experimental features enabled via GCSFS_EXPERIMENTAL_ZB_HNS_SUPPORT.
+[2026-11-29 08:54:18,446][root][INFO] - Resume checkpoint after train batch 32000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 09:06:12,599][root][INFO] - Resume checkpoint after train batch 34000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 09:18:07,746][root][INFO] - Resume checkpoint after train batch 36000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 09:30:04,062][root][INFO] - Resume checkpoint after train batch 38000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 09:41:59,219][root][INFO] - Resume checkpoint after train batch 40000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 09:53:53,090][root][INFO] - Resume checkpoint after train batch 42000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:05:41,136][root][INFO] - Resume checkpoint after train batch 44000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:17:24,124][root][INFO] - Resume checkpoint after train batch 46000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:29:10,763][root][INFO] - Resume checkpoint after train batch 48000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:40:57,565][root][INFO] - Resume checkpoint after train batch 50000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:52:42,711][root][INFO] - Resume checkpoint after train batch 52000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:59:40,108][root][INFO] - Resume checkpoint after train batch 53170 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 10:59:40,217][root][INFO] - Saved world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_epoch_2_object.ckpt
+[2026-11-29 11:04:40,128][root][INFO] - Resume checkpoint after train batch 54000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 11:16:32,308][root][INFO] - Resume checkpoint after train batch 56000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 11:28:25,348][root][INFO] - Resume checkpoint after train batch 58000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 11:40:01,753][root][INFO] - Resume checkpoint after train batch 60000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 11:51:36,357][root][INFO] - Resume checkpoint after train batch 62000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 12:03:10,620][root][INFO] - Resume checkpoint after train batch 64000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 12:14:44,607][root][INFO] - Resume checkpoint after train batch 66000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 12:26:19,330][root][INFO] - Resume checkpoint after train batch 68000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 12:37:54,521][root][INFO] - Resume checkpoint after train batch 70000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 12:49:29,257][root][INFO] - Resume checkpoint after train batch 72000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:01:03,220][root][INFO] - Resume checkpoint after train batch 74000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:12:37,188][root][INFO] - Resume checkpoint after train batch 76000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:24:11,177][root][INFO] - Resume checkpoint after train batch 78000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:34:24,385][root][INFO] - Resume checkpoint after train batch 79755 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:34:24,446][root][INFO] - Saved world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_epoch_3_object.ckpt
+[2026-11-29 13:35:51,189][root][INFO] - Resume checkpoint after train batch 80000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:47:25,216][root][INFO] - Resume checkpoint after train batch 82000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 13:58:59,213][root][INFO] - Resume checkpoint after train batch 84000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 14:10:33,241][root][INFO] - Resume checkpoint after train batch 86000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 14:22:07,977][root][INFO] - Resume checkpoint after train batch 88000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 14:33:41,973][root][INFO] - Resume checkpoint after train batch 90000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 14:45:31,546][root][INFO] - Resume checkpoint after train batch 92000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 14:57:19,353][root][INFO] - Resume checkpoint after train batch 94000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 15:09:06,220][root][INFO] - Resume checkpoint after train batch 96000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 15:20:53,609][root][INFO] - Resume checkpoint after train batch 98000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 15:32:42,729][root][INFO] - Resume checkpoint after train batch 100000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 15:44:27,283][root][INFO] - Resume checkpoint after train batch 102000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 15:56:14,058][root][INFO] - Resume checkpoint after train batch 104000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 16:08:01,507][root][INFO] - Resume checkpoint after train batch 106000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 16:10:08,261][root][INFO] - Resume checkpoint after train batch 106340 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 16:10:08,330][root][INFO] - Saved world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_epoch_4_object.ckpt
+[2026-11-29 16:19:58,063][root][INFO] - Resume checkpoint after train batch 108000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 16:31:43,744][root][INFO] - Resume checkpoint after train batch 110000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 16:43:29,024][root][INFO] - Resume checkpoint after train batch 112000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 16:55:13,280][root][INFO] - Resume checkpoint after train batch 114000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 17:06:58,191][root][INFO] - Resume checkpoint after train batch 116000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 17:18:42,175][root][INFO] - Resume checkpoint after train batch 118000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 17:30:25,832][root][INFO] - Resume checkpoint after train batch 120000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 17:42:13,587][root][INFO] - Resume checkpoint after train batch 122000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 17:54:00,411][root][INFO] - Resume checkpoint after train batch 124000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 18:05:45,400][root][INFO] - Resume checkpoint after train batch 126000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 18:17:31,534][root][INFO] - Resume checkpoint after train batch 128000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 18:29:17,367][root][INFO] - Resume checkpoint after train batch 130000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 18:41:04,595][root][INFO] - Resume checkpoint after train batch 132000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 18:46:36,813][root][INFO] - Resume checkpoint after train batch 132925 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 18:46:36,924][root][INFO] - Saved world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_epoch_5_object.ckpt
+[2026-11-29 18:52:58,021][root][INFO] - Resume checkpoint after train batch 134000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 19:04:35,410][root][INFO] - Resume checkpoint after train batch 136000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 19:16:08,617][root][INFO] - Resume checkpoint after train batch 138000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 19:27:41,713][root][INFO] - Resume checkpoint after train batch 140000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 19:39:14,982][root][INFO] - Resume checkpoint after train batch 142000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 19:50:48,582][root][INFO] - Resume checkpoint after train batch 144000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 20:02:21,554][root][INFO] - Resume checkpoint after train batch 146000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 20:13:54,549][root][INFO] - Resume checkpoint after train batch 148000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 20:25:27,595][root][INFO] - Resume checkpoint after train batch 150000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 20:37:00,574][root][INFO] - Resume checkpoint after train batch 152000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 20:48:33,966][root][INFO] - Resume checkpoint after train batch 154000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 21:00:07,202][root][INFO] - Resume checkpoint after train batch 156000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 21:11:41,174][root][INFO] - Resume checkpoint after train batch 158000 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 21:20:31,719][root][INFO] - Resume checkpoint after train batch 159510 -> /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/lightning_resume/last.ckpt
+[2026-11-29 21:20:31,779][root][INFO] - Saved world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_epoch_6_object.ckpt
+[2026-11-29 21:20:31,838][root][INFO] - Saved final world model to /tmp/joachim.bertrand/hjepa_wm/ckpts/pusht/wm6_h_c0.1_sg1/seed45/wm6_h_c0.1_sg1_object.ckpt

@@ -1,17 +1,17 @@
 """Tableau de planning : success rate par run.
 
-Lit <racine>/<run>/seed<s>/metrics.yaml (arborescence de results/cost_heads et de
-results/cost_heads_lewm) et affiche, pour chaque run, le success rate moyen ± erreur
+Lit <racine>/<run>/seed<s>/metrics.yaml (arborescence de resultats/bruts/cost_heads et de
+resultats/bruts/cost_heads_lewm) et affiche, pour chaque run, le success rate moyen ± erreur
 standard sur les seeds, trie par moyenne decroissante.
 
-  python paired_table.py results/cost_heads_lewm/pusht/plan
-  python paired_table.py results/cost_heads/pusht/plan --prefix gd_ --baseline gd_l2
+  python paired_table.py resultats/bruts/cost_heads_lewm/pusht/plan
+  python paired_table.py resultats/bruts/cost_heads/pusht/plan --prefix gd_ --baseline gd_l2
 
 Avec --paired, une colonne de plus donne l'ecart apparie au baseline en points : difference de
 success rate tache par tache sur les seeds communes, moyennee sur les seeds, avec un intervalle
 bootstrap a 95 % qui reechantillonne les taches (2000 tirages, graine 0).
 
-  python paired_table.py results/cost_heads_lewm/ant/plan_dev --paired
+  python paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_dev --paired
 """
 import argparse
 from pathlib import Path
