@@ -98,22 +98,20 @@ le world model gelé quadruple donc presque le taux de réussite du L2 et approc
 la tête supervisée. Sur Push-T, la tête `gcivl` ajoutée au L2 doit encore être
 confirmée sur les trois seeds, alors que sur Cube ni les têtes sans label ni les
 têtes supervisées ne font mieux que le L2. Ce qui est gelé, ce qui est
-entraîné et comment le coût entre dans le planner sont décrits dans
-[`resultats/PROTOCOLE.md`](resultats/PROTOCOLE.md). Les tableaux complets et
+entraîné, la perte de chaque tête et la façon dont le coût entre dans le
+planner sont décrits dans [`METHODE.md`](METHODE.md). Les tableaux complets et
 les limites sont dans [`resultats/`](resultats/README.md).
 
 ## Organisation du dépôt
 
-| Chemin | Contenu |
+| Document | Contenu |
 |---|---|
-| [`resultats/`](resultats/README.md) | comptes rendus d'expériences et fichiers bruts des runs |
-| `h_jepa/cost_heads.py` | les têtes de coût, branchées dans `planning_eval.py` par l'option `++cost_head=` |
-| `h_jepa/encode_latents.py`, `train_cost_head.py` | cache des latents gelés et entraînement des têtes |
-| `h_jepa/cost_diagnostic.py`, `cost_probe.py` | diagnostic offline et linear probe |
-| `h_jepa/scripts/cost_heads/job.sh` | point d'entrée de tous les jobs |
-| `h_jepa/scripts/cost_heads/paired_table.py` | tableaux de planning et écart apparié au L2 |
-| `stable_worldmodel/solver/cem.py` | planner CEM ajouté par nous |
-| `docs/` | documentation du dépôt d'origine, en anglais |
+| [`METHODE.md`](METHODE.md) | théorie, ce qui est gelé et ce qui est appris, planner, toutes les têtes avec leur perte, protocole d'évaluation, carte du code et commandes pour refaire un run |
+| [`resultats/`](resultats/README.md) | tableaux complets par environnement, limites et fichiers bruts de chaque run |
+| [`docs/`](docs/README_H-JEPA.md) | documentation du dépôt d'origine, en anglais |
+
+Notre code se trouve dans `h_jepa/`, au milieu du code de H-JEPA. La carte du
+code de [`METHODE.md`](METHODE.md) indique quels fichiers sont les nôtres.
 
 ## Code de départ
 

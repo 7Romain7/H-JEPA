@@ -46,3 +46,11 @@ checkpoints/wm_joint/
 /checkpoints/
 /resultats/CADRE_COMMUN.md
 /resultats/COMPARAISON_COST_HEADS.md
+/resultats/COUTS_LEWM_TROIS_ENVS.md
+/resultats/PROTOCOLE.md
+/resultats/BASELINE_SUPERVISEE.md
+/resultats/COST_HEADS.md
+/resultats/COST_HEADS_LEWM.md
+/resultats/PREMIER_TOUR.md
+/resultats/TABLEAU_PUSHT_PREMIER_TOUR.md
+/resultats/bruts/cost_heads/
