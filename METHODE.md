@@ -61,7 +61,7 @@ référence haute.
 ## 3. Le planner
 
 Le planner est la descente de gradient des configs `<env>_flat`
-(`stable_worldmodel/solver/gd.py`). À chaque replanification, il part de
+(`code/stable_worldmodel/solver/gd.py`). À chaque replanification, il part de
 l'observation courante encodée en $z_0$ et tire $N$ suites d'actions
 $a_{0:H-1}$. Il les déroule dans le prédicteur gelé et minimise pour chacune
 
@@ -305,33 +305,34 @@ vient du code d'origine.
 
 | Fichier | Fonction ou classe | Rôle |
 |---|---|---|
-| `h_jepa/cost_heads_data.py` | `encode_frames`, `read_episodes`, `read_proprio`, `Latents` | lecture des jeux HDF5, encodage par le world model gelé, accès aux latents par épisode |
-| `h_jepa/encode_latents.py` | `main` | encode une fois le jeu d'entraînement pour les trois seeds (section 2) |
-| `h_jepa/train_cost_head.py` | `sample_goals`, `gcivl_loss` | tirage des goals et perte de GCIVL, communs à `gcivl` et `hilp` (section 4.1) |
+| `code/h_jepa/cost_heads_data.py` | `encode_frames`, `read_episodes`, `read_proprio`, `Latents` | lecture des jeux HDF5, encodage par le world model gelé, accès aux latents par épisode |
+| `code/h_jepa/encode_latents.py` | `main` | encode une fois le jeu d'entraînement pour les trois seeds (section 2) |
+| `code/h_jepa/train_cost_head.py` | `sample_goals`, `gcivl_loss` | tirage des goals et perte de GCIVL, communs à `gcivl` et `hilp` (section 4.1) |
 | | `straight_loss`, `steps_loss`, `qrl_loss`, `crl_loss`, `geo_loss`, `query_loss` | pertes des autres têtes (sections 4.3 et 4.4) |
 | | `slow_basis` | base des directions lentes (section 4.2) |
 | | `main` | choisit la tête selon `--head`, l'entraîne et enregistre `head.pt` |
-| `h_jepa/cost_heads.py` | `L2Head`, `SlowHead`, `KnnHead`, `ProjHead`, `QRLHead`, `GCIVLHead`, `HilpHead`, `CrlHead`, `QueryHead` | une classe par tête, chacune avec sa méthode `pair_cost(z, g)` |
+| `code/h_jepa/cost_heads.py` | `L2Head`, `SlowHead`, `KnnHead`, `ProjHead`, `QRLHead`, `GCIVLHead`, `HilpHead`, `CrlHead`, `QueryHead` | une classe par tête, chacune avec sa méthode `pair_cost(z, g)` |
 | | `SumHead`, `EnsHead`, `PowHead` | combinaisons `sum:`, `ens:`, `ensp:` et `sqrt:` (section 4.5) |
 | | `build_head` | construit une tête à partir de son nom ou du chemin de `head.pt` |
 | | `install_cost_head` | remplace le critère du world model par la tête, c'est le seul point de contact avec le planner (section 3) |
-| `h_jepa/planning_eval.py` | option `++cost_head=` | script de planning du dépôt d'origine, où nous avons seulement ajouté le chargement de la tête |
-| `h_jepa/scripts/cost_heads/job.sh` | `encode`, `devtasks`, `train`, `plan` | point d'entrée de tous les jobs, un GPU par job |
-| `h_jepa/scripts/cost_heads/paired_table.py` | `main` | tableaux de réussite et écart apparié au L2 avec son intervalle bootstrap (section 5) |
-| `h_jepa/cost_diagnostic.py`, `h_jepa/cost_probe.py` | `main` | outils du premier tour, à savoir le classement des coûts sur des trajectoires expertes sans planner et un linear probe de l'état |
-| `stable_worldmodel/solver/cem.py` | | planner CEM ajouté au premier tour pour comparer avec la descente de gradient |
+| `code/h_jepa/planning_eval.py` | option `++cost_head=` | script de planning du dépôt d'origine, où nous avons seulement ajouté le chargement de la tête |
+| `code/h_jepa/scripts/cost_heads/job.sh` | `encode`, `devtasks`, `train`, `plan` | point d'entrée de tous les jobs, un GPU par job |
+| `code/h_jepa/scripts/cost_heads/paired_table.py` | `main` | tableaux de réussite et écart apparié au L2 avec son intervalle bootstrap (section 5) |
+| `code/h_jepa/cost_diagnostic.py`, `code/h_jepa/cost_probe.py` | `main` | outils du premier tour, à savoir le classement des coûts sur des trajectoires expertes sans planner et un linear probe de l'état |
+| `code/stable_worldmodel/solver/cem.py` | | planner CEM ajouté au premier tour pour comparer avec la descente de gradient |
 
 ### Refaire un run
 
-Il faut d'abord installer l'environnement puis télécharger les jeux de données,
+Il faut d'abord installer l'environnement depuis `code/`, où se trouve
+`pyproject.toml`, puis télécharger les jeux de données,
 les tâches de test et les checkpoints en suivant les sections 1, 3.1, 3.2 et
-3.4 du [README d'origine de H-JEPA](docs/README_H-JEPA.md). Les checkpoints LeWM
+3.4 du [README d'origine de H-JEPA](code/docs/README_H-JEPA.md). Les checkpoints LeWM
 sont les dossiers `<env>_lewm` de la section 3.4. Tout est rangé sous
 `$HJEPA_HOME`. Depuis la racine du dépôt, pour la tête `hilp` sur AntMaze :
 
 ```bash
 export ENV=ant MODEL=lewm
-J=h_jepa/scripts/cost_heads/job.sh
+J=code/h_jepa/scripts/cost_heads/job.sh
 H=$HJEPA_HOME
 bash $J encode                                   # latents gelés du jeu d'entraînement
 bash $J devtasks                                 # 50 tâches de développement
@@ -351,6 +352,6 @@ sous `$HJEPA_HOME/<env>_lewm/results/` se copient dans
 `resultats/bruts/cost_heads_lewm/<env>/`, puis les tableaux se calculent par
 
 ```bash
-python h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_dev --paired
-python h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_conf --paired
+python code/h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_dev --paired
+python code/h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_conf --paired
 ```

@@ -18,6 +18,7 @@ quota -s | tail -1
 
 [ -d $CODE ] || git clone -b $BRANCH https://github.com/7Romain7/H-JEPA.git $CODE
 cd $CODE && git fetch -q && git checkout -q $BRANCH && git pull -q --ff-only
+[ -d $CODE/code ] && cd $CODE/code  # sur main, le code est rangé dans code/
 
 source "$(conda info --base)/etc/profile.d/conda.sh"
 [ -d $ENV ] || conda create -y -q -p $ENV --override-channels -c conda-forge python=3.11
@@ -39,7 +40,7 @@ done
 [ -s $HOME_H/eval_trajs/pusht/goal_offset_75_val.pt ] || curl -sfL -o $HOME_H/eval_trajs/pusht/goal_offset_75_val.pt \
   $HF/datasets/jepa-world-models/h-jepa/resolve/main/eval_trajs/pusht/goal_offset_75_val.pt
 # les configs d'éval lisent assets/eval_trajs/... relativement à h_jepa/
-mkdir -p $CODE/h_jepa/assets && ln -sfn $HOME_H/eval_trajs $CODE/h_jepa/assets/eval_trajs
+mkdir -p h_jepa/assets && ln -sfn $HOME_H/eval_trajs h_jepa/assets/eval_trajs
 
 python - <<'EOF'
 import torch, stable_worldmodel

@@ -1,7 +1,7 @@
 # PSC X2025 : coûts de planification sur un world model JEPA
 
 Ce dépôt réunit le code et les comptes rendus de notre projet scientifique
-collectif. Il part d'un fork de [H-JEPA](docs/README_H-JEPA.md) dont nous
+collectif. Il part d'un fork de [H-JEPA](code/docs/README_H-JEPA.md) dont nous
 reprenons le code.
 
 ## Le sujet
@@ -108,15 +108,15 @@ les limites sont dans [`resultats/`](resultats/README.md).
 |---|---|
 | [`METHODE.md`](METHODE.md) | théorie, ce qui est gelé et ce qui est appris, planner, toutes les têtes avec leur perte, protocole d'évaluation, carte du code et commandes pour refaire un run |
 | [`resultats/`](resultats/README.md) | tableaux complets par environnement, limites et fichiers bruts de chaque run |
-| [`docs/`](docs/README_H-JEPA.md) | documentation du dépôt d'origine, en anglais |
+| [`code/`](code/docs/README_H-JEPA.md) | code de H-JEPA avec nos ajouts, et sa documentation d'origine en anglais dans `code/docs/` |
 
-Notre code se trouve dans `h_jepa/`, au milieu du code de H-JEPA. La carte du
+Notre code se trouve dans `code/h_jepa/`, au milieu du code de H-JEPA. La carte du
 code de [`METHODE.md`](METHODE.md) indique quels fichiers sont les nôtres.
 
 ## Code de départ
 
 Le code d'entraînement et de planification vient de H-JEPA (Zhang, Terver et al.,
 2026), lui-même construit sur LeWM et stable-worldmodel. Son
-[README d'origine](docs/README_H-JEPA.md) décrit l'installation, les jeux de
+[README d'origine](code/docs/README_H-JEPA.md) décrit l'installation, les jeux de
 données et l'entraînement des world models que nous gelons ensuite. Le tout reste
 sous licence MIT (voir `LICENSE`).

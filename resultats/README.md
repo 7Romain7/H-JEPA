@@ -199,8 +199,8 @@ de trois seeds : 23 runs de développement sur AntMaze, 54 sur Push-T et 97 sur 
 tableau de ce document se recalcule par
 
 ```bash
-python h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_dev --paired
-python h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_conf --paired
+python code/h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_dev --paired
+python code/h_jepa/scripts/cost_heads/paired_table.py resultats/bruts/cost_heads_lewm/ant/plan_conf --paired
 ```
 
 Pour les runs sans arrêt anticipé, la baseline se donne par `--baseline gd_l2_es0` ou

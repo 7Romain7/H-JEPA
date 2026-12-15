@@ -1,6 +1,6 @@
 > README d'origine de [H-JEPA](https://github.com/kevinghst/H-JEPA), dont seuls les liens
 > relatifs ont été adaptés à son nouvel emplacement. Notre travail est décrit dans le
-> [README du dépôt](../README.md).
+> [README du dépôt](../../README.md).
 
 <h1 align="center">
     <p><b>H-JEPA: End-to-End Learning of Hierarchical World Models for Visual Planning</b></p>
