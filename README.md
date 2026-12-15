@@ -68,11 +68,37 @@ résultats sans label. Le préfixe `sum:` additionne le L2 et une tête.
 
 ## Résultats en bref
 
-Sur Visual AntMaze, des têtes sans label battent nettement le L2 sur un jeu de
-tâches réservé à la confirmation, où la tête `hilp` atteint 59,3 % contre 15,3 %
-pour le L2. Sur Push-T et Cube aucune tête sans label ne bat encore le L2 de
-façon confirmée. Le montage, le protocole, les chiffres, les limites et la façon de
-refaire les runs sont dans [`resultats/`](resultats/README.md).
+Une tâche donne un état de départ et une image du goal. Le planner ne voit que des
+images et doit amener le système au goal dans un budget de pas fixé. Sur Push-T
+et Cube, départ et goal sont deux images d'un même épisode du jeu de données,
+alors que sur AntMaze un générateur place le goal à trois cases du départ.
+
+| Environnement | Tâche | Réussite | Budget |
+|---|---|---|---|
+| Push-T | pousser un bloc en T sur une table 2D jusqu'à la pose du goal, situé 75 pas plus loin dans l'épisode | bloc et agent à moins de 20 pixels du goal et bloc tourné de moins de 20° | 90 pas |
+| OGBench Cube | saisir un cube avec un bras robotique et le déplacer, le goal étant pris 20 pas plus loin autour de la prise | cube à moins de 4 cm de sa position dans le goal | 30 pas |
+| Visual AntMaze | amener un robot à quatre pattes jusqu'à une case d'un labyrinthe, à trois cases du départ | critère de réussite de l'environnement OGBench | 350 pas |
+
+Le tableau suivant donne le taux de réussite moyen sur 50 tâches et sur les trois
+seeds du world model. Le L2 est la baseline, la tête supervisée lit l'état du
+simulateur pendant son entraînement et sert de référence haute, tandis que la
+tête sans label n'utilise que les latents.
+
+| Environnement | L2 | Meilleure tête sans label | Tête supervisée |
+|---|---|---|---|
+| Visual AntMaze | 15,3 % | **59,3 %** (`hilp`) | 62,0 % (distance entre positions du robot) |
+| Push-T | 35,3 % | 72,0 % (L2 + `gcivl`), une seule seed | 75,3 % (L2 + position du bloc et de l'agent) |
+| OGBench Cube | 35,3 % | 31,3 % (L2 + `straight`) | 27,3 % (L2 + position du bras) |
+
+Les chiffres d'AntMaze et de Push-T viennent du jeu de confirmation, sur lequel
+aucun réglage n'est fait. Sur Cube aucun coût n'a battu le L2 sur le jeu de
+développement, si bien qu'aucun n'est passé en confirmation et que la ligne
+donne les chiffres de développement. Sur AntMaze, une tête apprise sans label sur
+le world model gelé quadruple donc presque le taux de réussite du L2 et approche
+la tête supervisée. Sur Push-T, la tête `gcivl` ajoutée au L2 doit encore être
+confirmée sur les trois seeds, alors que sur Cube ni les têtes sans label ni les
+têtes supervisées ne font mieux que le L2. Le protocole, les tableaux complets et
+les limites sont dans [`resultats/`](resultats/README.md).
 
 ## Organisation du dépôt
 
