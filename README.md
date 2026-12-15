@@ -44,9 +44,9 @@ gelé est un H-JEPA à un seul étage, publié avec H-JEPA sous le nom `<env>_le
 Il reprend l'architecture de LeWM (Maes et al.,
 [LeWorldModel](https://arxiv.org/abs/2603.19312), 2026), un JEPA entraîné de
 bout en bout depuis les pixels avec une loss de prédiction du latent suivant et
-un régulariseur, SIGReg, qui pousse les latents vers une loi gaussienne. Ce ne
-sont donc pas les checkpoints des auteurs de LeWM mais ceux des auteurs de
-H-JEPA, entraînés avec leur code et `num_levels: 1`.
+un régulariseur, SIGReg, qui pousse les latents vers une loi gaussienne. Les
+checkpoints ont été entraînés par les auteurs de H-JEPA avec leur propre code et
+`num_levels: 1`.
 
 ## Les têtes de coût et leur origine
 
