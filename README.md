@@ -40,9 +40,13 @@ Comme ces deux travaux modifient l'entraînement du world model lui-même, nous
 avons voulu savoir si un coût appris à part sur un world model gelé en retrouve
 une partie des bénéfices. Ce cadre permet en outre de juger toutes les têtes sur
 un même world model avec les mêmes tâches et le même planner. Le world model
-gelé est LeWM (Maes et al., [LeWorldModel](https://arxiv.org/abs/2603.19312), 2026), un JEPA entraîné de bout
-en bout depuis les pixels avec une loss de prédiction du latent suivant et un
-régulariseur, SIGReg, qui pousse les latents vers une loi gaussienne.
+gelé est un H-JEPA à un seul étage, publié avec H-JEPA sous le nom `<env>_lewm`.
+Il reprend l'architecture de LeWM (Maes et al.,
+[LeWorldModel](https://arxiv.org/abs/2603.19312), 2026), un JEPA entraîné de
+bout en bout depuis les pixels avec une loss de prédiction du latent suivant et
+un régulariseur, SIGReg, qui pousse les latents vers une loi gaussienne. Ce ne
+sont donc pas les checkpoints des auteurs de LeWM mais ceux des auteurs de
+H-JEPA, entraînés avec leur code et `num_levels: 1`.
 
 ## Les têtes de coût et leur origine
 

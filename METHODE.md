@@ -36,9 +36,10 @@ donc le latent de l'image prise 5 pas plus loin dans le même épisode.
 
 ## 2. Ce qui est gelé et ce qui est appris
 
-Le world model est LeWM, le modèle à un seul niveau sur lequel H-JEPA est
-construit, dans les checkpoints publiés avec H-JEPA (`<env>_lewm`, seeds 42, 43
-et 44). Nous ne l'avons jamais entraîné ni modifié.
+Le world model est un H-JEPA à un seul étage (`num_levels: 1` dans
+`code/h_jepa/config/train/<env>_lewm.yaml`), que les auteurs de H-JEPA appellent
+LeWM parce qu'il reprend l'architecture de LeWorldModel (Maes et al., 2026).
+Nous utilisons leurs checkpoints publiés `<env>_lewm`, seeds 42, 43 et 44. Nous ne l'avons jamais entraîné ni modifié.
 
 1. **Geler le world model.** L'encodeur $f$ et le prédicteur $P$ restent fixes
    pendant tout le travail.
