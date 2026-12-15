@@ -97,7 +97,9 @@ donne les chiffres de développement. Sur AntMaze, une tête apprise sans label 
 le world model gelé quadruple donc presque le taux de réussite du L2 et approche
 la tête supervisée. Sur Push-T, la tête `gcivl` ajoutée au L2 doit encore être
 confirmée sur les trois seeds, alors que sur Cube ni les têtes sans label ni les
-têtes supervisées ne font mieux que le L2. Le protocole, les tableaux complets et
+têtes supervisées ne font mieux que le L2. Ce qui est gelé, ce qui est
+entraîné et comment le coût entre dans le planner sont décrits dans
+[`resultats/PROTOCOLE.md`](resultats/PROTOCOLE.md). Les tableaux complets et
 les limites sont dans [`resultats/`](resultats/README.md).
 
 ## Organisation du dépôt

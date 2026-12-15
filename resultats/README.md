@@ -61,6 +61,7 @@ avec un ancien code retiré depuis et n'ont pas été refaits.
 
 | Document | Contenu |
 |---|---|
+| [`PROTOCOLE.md`](PROTOCOLE.md) | ce qui est gelé et ce qui est entraîné, pertes des meilleures têtes et intégration du coût dans le planner |
 | [`COUTS_LEWM_TROIS_ENVS.md`](COUTS_LEWM_TROIS_ENVS.md) | résultats actuels sur LeWM : protocole, description de chaque tête, tableaux des trois environnements, commandes pour refaire un run, limites |
 | [`BASELINE_SUPERVISEE.md`](BASELINE_SUPERVISEE.md) | coût qui lit l'état du simulateur à travers une tête supervisée, sur Push-T |
 | [`PREMIER_TOUR.md`](PREMIER_TOUR.md) | synthèse du premier tour sur les deux world models |
