@@ -6,7 +6,7 @@ not measurements from a new validation run.
 
 ## Depth comparison (Figure 6)
 
-[Reproduction instructions](../README.md#35-depth-comparison-figure-6).
+[Reproduction instructions](README_H-JEPA.md#35-depth-comparison-figure-6).
 
 Planning success rate (%), mean ± standard error over model seeds 42, 43, 44,
 with the planner seed paired to the model seed. Each environment uses 50 fixed start/goal tasks.
@@ -23,7 +23,7 @@ The numbers in the column headings indicate model depth.
 
 ## Cost ladder (Tables 1 and 9)
 
-[Reproduction instructions](../README.md#36-cost-ladder-tables-1-and-9).
+[Reproduction instructions](README_H-JEPA.md#36-cost-ladder-tables-1-and-9).
 
 Planning success rate (%), mean ± standard error over model seeds 42, 43, 44,
 with paired planner seeds and the same 50 fixed tasks per environment.
@@ -48,7 +48,7 @@ Blank cells indicate a cost level above the model's depth.
 
 ## DROID planning (Figure 9b)
 
-[Reproduction instructions](../README.md#44-planning-evaluation).
+[Reproduction instructions](README_H-JEPA.md#44-planning-evaluation).
 
 Open-loop planning on 16 DROID evaluation clips at 5 fps, using the released epoch-100 checkpoints.
 Fréchet fidelity (%) is reported as mean ± standard error over training seeds 1, 1000, 10000;

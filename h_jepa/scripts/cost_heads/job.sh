@@ -103,7 +103,7 @@ case $kind in
       unzstd -q -f --rm "$T/train.h5.zst" -o "$T/pusht_expert_train.h5"
     fi
     [ -s "$T/pusht_expert_val.h5" ] || cp "$H/pusht_expert_val.h5" "$T/"
-    python ../scripts/data/add_pusht_block_ori.py "$T/pusht_expert_train.h5"  # README step (idempotent)
+    python ../scripts/data/add_pusht_block_ori.py "$T/pusht_expert_train.h5"  # step of docs/README_H-JEPA.md (idempotent)
     R=$T/ckpts/pusht/$name/seed$seed
     if [ -n "${WM_RESUME:-}" ]; then
       S=$H/wm_resume/$name/seed$seed/last.ckpt
@@ -179,7 +179,7 @@ case $kind in
           eval.goal_offset_steps=75 eval.dataset_name=pusht_expert_${SET}tasks seed=$TSEED \
           dump_eval_trajs_path="$OUT"
         ;;
-      ant)  # same generator as the test tasks (README 3.2), another seed
+      ant)  # same generator as the test tasks (docs/README_H-JEPA.md, 3.2), another seed
         if [ ! -d "$H/ogbench_experts/ant" ]; then
           mkdir -p "$H/ogbench_experts"
           wget -qO- https://rail.eecs.berkeley.edu/datasets/ogbench/experts.tar.gz \
@@ -190,7 +190,7 @@ case $kind in
           --output-path "$OUT" --d-low 3 --d-high 3 --num-episodes 50 --rollout-budget 125 --seed $TSEED
         ;;
       cube)  # conf only: train episodes 4000..4199, unread by the heads (0..3999) and below the
-        # first episode of the development tasks (4206); same recipe as the test tasks (README 3.2)
+        # first episode of the development tasks (4206); same recipe as the test tasks (docs/README_H-JEPA.md, 3.2)
         if [ "$SET" != conf ]; then echo "cube_dev50.pt was built by hand"; exit 2; fi
         [ -s "$H/cube_single_expert_conf.h5" ] || python scripts/cost_heads/subset_h5.py "$H/$TRAIN_H5" "$H/cube_single_expert_conf.h5" 4000 4200
         python scripts/generate_dataset_eval_trajs.py --config-name cube_flat \

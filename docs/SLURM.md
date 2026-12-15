@@ -1,6 +1,6 @@
 # Running on SLURM
 
-Complete the [installation](../README.md#1-installation) first and set `HJEPA_HOME`.
+Complete the [installation](README_H-JEPA.md#1-installation) first and set `HJEPA_HOME`.
 Run the commands below from `h_jepa/` (`cd h_jepa` from the repository root); paths are relative to that directory.
 
 Set cluster options in `scripts/slurm/local.yaml` (gitignored), overriding `scripts/slurm/default.yaml`:
