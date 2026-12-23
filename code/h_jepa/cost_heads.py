@@ -269,6 +269,12 @@ class SumHead(CostHead):
         self.inner = inner
         self.w = w  # weight of the head term after the median division ('sumw<w>:' prefix; 1 = 'sum:')
         self.register_buffer('scale', torch.zeros(2))
+        self._calibrated = False
+
+    def reset_scale(self):
+        """Reset cached median scales (call per chunk/task so resumed runs stay identical)."""
+        self.scale.zero_()
+        self._calibrated = False
 
     def embed(self, z):
         return self.inner.embed(z)
@@ -276,10 +282,12 @@ class SumHead(CostHead):
     def pair_cost(self, z, g):
         l2 = (z - g).pow(2).sum(-1)
         c = self.inner.pair_cost(z, g)
-        if float(self.scale[0]) == 0:
+        if not self._calibrated:
             with torch.no_grad():
-                self.scale[0] = l2.detach().float().median()
-                self.scale[1] = c.detach().float().abs().median().clamp_min(1e-8)
+                if float(self.scale[0]) == 0:
+                    self.scale[0] = l2.detach().float().median().clamp_min(1e-8)
+                    self.scale[1] = c.detach().float().abs().median().clamp_min(1e-8)
+            self._calibrated = True
         return l2 / self.scale[0] + self.w * c / self.scale[1]
 
 
@@ -328,7 +336,8 @@ def install_cost_head(jepa, head: CostHead):
         pred = info_dict['predicted_embed_0'][:, :, 1:, :]
         window = min(max(1, int(info_dict.get('cost_last_n', 1))), pred.shape[-2])
         pred = pred[:, :, -window:, :]
-        goal = info_dict['goal_embed_0'][..., -1:, :].detach().expand_as(pred)
+        # Keep goal unexpanded (B, 1, 1, D) so heads embed it once per env instead of S*W times.
+        goal = info_dict['goal_embed_0'][..., -1:, :].detach()
         cost = jepa.cost_head.pair_cost(pred, goal)  # (B, S, W)
         w_int = float(info_dict.get('intermediate_cost_weight', 1.0))
         if w_int != 1.0 and cost.shape[-1] > 1:

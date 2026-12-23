@@ -80,6 +80,12 @@ class Attention(nn.Module):
         x : (B, T, D)
         """
         x = self.norm(x)
+        if x.size(1) == 1 and not self.training:
+            # For a 1-token sequence without dropout, causal/full attention weight is 1.0,
+            # so SDPA output is identically V; skip Q, K projections and SDPA launch.
+            inner = self.to_qkv.out_features // 3
+            v = F.linear(x, self.to_qkv.weight[2 * inner :])
+            return self.to_out(v)
         drop = self.dropout if self.training else 0.0
         qkv = self.to_qkv(x).chunk(3, dim=-1)  # q, k, v: (B, heads, T, dim_head)
         q, k, v = (rearrange(t, "b t (h d) -> b h t d", h=self.heads) for t in qkv)

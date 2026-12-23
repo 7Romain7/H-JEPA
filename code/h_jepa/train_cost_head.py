@@ -30,6 +30,7 @@ head's output on 10k fixed train states every --log-every steps (metrics.jsonl).
 import argparse
 import copy
 import json
+import math
 import time
 from pathlib import Path
 
@@ -80,13 +81,17 @@ def qrl_loss(head, lat, i, a, gen, lam_raw):
     return loss + lam_loss, {'d_rand': d_rand.mean(), 'd_pos': d_pos.mean(), 'viol': viol, 'lambda': lam}
 
 
+def _sample_geom(n: int, gamma: float, gen, device) -> torch.Tensor:
+    """Sample k >= 1 ~ Geometric(1 - gamma) using the local generator (deterministic with --train-seed)."""
+    u = torch.rand(n, generator=gen, device=device).clamp_min(1e-7)
+    return torch.floor(torch.log(u) / math.log(gamma)).long() + 1
+
+
 def sample_goals(lat, i, gen, a):
     """OGBench value-goal sampling: current state, future state of the trajectory, random state."""
     n = i.shape[0]
     u = torch.rand(n, generator=gen, device=i.device)
-    # future state: k >= 1 model steps ahead, k ~ Geometric(1 - gamma), clipped to the episode
-    geo = torch.distributions.Geometric(probs=torch.full((n,), 1 - a.gamma, device=i.device))
-    k = geo.sample().long() + 1
+    k = _sample_geom(n, a.gamma, gen, i.device)
     k_max = (lat.frame_end_t[i] - 1 - i) // S
     traj = i + S * torch.minimum(k, k_max)
     rnd = torch.randint(0, lat.z.shape[0], (n,), generator=gen, device=i.device)
@@ -116,10 +121,9 @@ def gcivl_loss(head, target, lat, i, a, gen):
     return loss, {'v': ((v1 + v2) / 2).mean(), 'success_frac': success.mean()}
 
 
-def crl_loss(head, lat, i, a):
+def crl_loss(head, lat, i, a, gen=None):
     n = i.shape[0]
-    geo = torch.distributions.Geometric(probs=torch.full((n,), 1 - a.gamma, device=i.device))
-    k = geo.sample().long() + 1
+    k = _sample_geom(n, a.gamma, gen, i.device)
     k_max = (lat.frame_end_t[i] - 1 - i) // S
     j = i + S * torch.minimum(k, k_max)
     es, eg = head.phi(lat.z[i]), head.psi(lat.z[j])
@@ -420,6 +424,9 @@ def main():
     a = p.parse_args()
 
     dev = a.device
+    if str(dev).startswith('cuda'):
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
     torch.manual_seed(a.train_seed)
     gen = torch.Generator(device=dev).manual_seed(a.train_seed)
     lat = Latents(a.latents, a.seed).to(dev)
@@ -509,9 +516,12 @@ def main():
         print('saved', out / 'head.pt')
         return
     params = list(head.parameters()) + ([lam_raw] if lam_raw is not None else [])
-    opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=1e-4, fused=str(dev).startswith('cuda'))
+    target_params = None
     if a.head in ('gcivl', 'hilp'):
         target = copy.deepcopy(head).requires_grad_(False)
+        target_params = list(target.parameters())
+        head_params = list(head.parameters())
 
     rank_idx = torch.randperm(lat.z.shape[0], generator=torch.Generator().manual_seed(0))[:10000].to(dev)
     min_future = max(2, a.chord) if a.head == 'straight' else 1
@@ -535,7 +545,7 @@ def main():
         elif a.head == 'qrl':
             loss, info = qrl_loss(head, lat, i, a, gen, lam_raw)
         elif a.head == 'crl':
-            loss, info = crl_loss(head, lat, i, a)
+            loss, info = crl_loss(head, lat, i, a, gen)
         elif a.head == 'steps':
             loss, info = steps_loss(head, lat, i, a, gen)
         elif a.head == 'geo':
@@ -548,13 +558,12 @@ def main():
         opt.step()
         if target is not None:
             with torch.no_grad():
-                for pt, ph in zip(target.parameters(), head.parameters()):
-                    pt.lerp_(ph, a.tau)
+                torch._foreach_lerp_(target_params, head_params, a.tau)
         if step % a.log_every == 0 or step == a.steps:
             rec = {'step': step, 'loss': float(loss), **{k: float(v) for k, v in info.items()},
                    'time_min': (time.time() - t0) / 60}
             head.eval()
-            with torch.no_grad():
+            with torch.inference_mode():
                 e = head.embed(lat.z[rank_idx])
                 if e is not None:
                     rec['effective_rank'] = effective_rank(e)

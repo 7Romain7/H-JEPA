@@ -391,27 +391,29 @@ class JEPA(nn.Module):
         _init = {k: detach_clone(v) for k, v in _init.items()}
 
         emb = rearrange(emb, "b s ... -> (b s) ...").clone()
-        act = rearrange(act_0, "b s ... -> (b s) ...")
-        act_future = rearrange(act_future, "b s ... -> (b s) ...")
+        act_all = rearrange(action_sequence, "b s ... -> (b s) ...")
+        act_emb_all = self.action_embed(act_all)  # (BS, T, A_emb), pointwise across time
 
         HS = history_size
-        for t in range(n_steps):
-            act_emb = self.action_embed(act)
-            emb_trunc = emb[:, -HS:]  # (BS, HS, D)
-            act_trunc = act_emb[:, -HS:]  # (BS, HS, A_emb)
-            pred_emb = self.predict(emb_trunc, act_trunc)[:, -1:]  # (BS, 1, D)
-            emb = torch.cat([emb, pred_emb], dim=1)  # (BS, T+1, D)
+        preds = [emb]
+        if HS == 1:
+            emb_win = emb[:, -1:]
+            for t in range(n_steps + 1):
+                act_trunc = act_emb_all[:, H - 1 + t : H + t]
+                pred_emb = self.predict(emb_win, act_trunc)[:, -1:]  # (BS, 1, D)
+                preds.append(pred_emb)
+                emb_win = pred_emb
+        else:
+            emb_win = emb[:, -HS:]
+            for t in range(n_steps + 1):
+                end = H + t
+                start = max(0, end - HS)
+                act_trunc = act_emb_all[:, start:end]
+                pred_emb = self.predict(emb_win, act_trunc)[:, -1:]  # (BS, 1, D)
+                preds.append(pred_emb)
+                emb_win = torch.cat([emb_win[:, -(HS - 1) :], pred_emb], dim=1)
 
-            next_act = act_future[:, t : t + 1, :]  # (BS, 1, action_dim)
-            act = torch.cat([act, next_act], dim=1)  # (BS, T+1, action_dim)
-
-        # predict the last state
-        act_emb = self.action_embed(act)  # (BS, T, A_emb)
-        emb_trunc = emb[:, -HS:]  # (BS, HS, D)
-        act_trunc = act_emb[:, -HS:]  # (BS, HS, A_emb)
-        pred_emb = self.predict(emb_trunc, act_trunc)[:, -1:]  # (BS, 1, D)
-        emb = torch.cat([emb, pred_emb], dim=1)
-
+        emb = torch.cat(preds, dim=1)
         pred_rollout = rearrange(emb, "(b s) ... -> b s ...", b=B, s=S)
         info["predicted_embed_0"] = pred_rollout
 
