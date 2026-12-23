@@ -64,18 +64,23 @@ def action_stats(ckpt_path):
 
 _MEAN = torch.tensor(IMAGENET_STATS['mean']).view(1, 3, 1, 1)
 _STD = torch.tensor(IMAGENET_STATS['std']).view(1, 3, 1, 1)
+_STATS_CACHE: dict[torch.device, tuple[torch.Tensor, torch.Tensor]] = {}
 
 
 def preprocess(pixels_uint8, device, img_size=224):
     """(N, H, W, 3) uint8 -> (N, 3, img_size, img_size) float, ImageNet-normalized (as planning_eval)."""
-    x = torch.as_tensor(pixels_uint8).to(device).permute(0, 3, 1, 2).float().div_(255)
-    x = (x - _MEAN.to(device)) / _STD.to(device)
+    dev = torch.device(device)
+    if dev not in _STATS_CACHE:
+        _STATS_CACHE[dev] = (_MEAN.to(dev), _STD.to(dev))
+    mean, std = _STATS_CACHE[dev]
+    x = torch.as_tensor(pixels_uint8).to(dev, non_blocking=True).permute(0, 3, 1, 2).float().div_(255)
+    x = (x - mean) / std
     if x.shape[-1] != img_size or x.shape[-2] != img_size:
         x = F.interpolate(x, size=(img_size, img_size), mode='bilinear', antialias=True)
     return x
 
 
-@torch.no_grad()
+@torch.inference_mode()
 def encode_frames(jepa1, pixels_uint8, device, batch=512, proprio=None, img_size=224):
     """Level-1 embeddings of individual frames: (N, D) float32 on CPU.
     proprio: (N, P) normalized proprio, for models with a proprio stream."""

@@ -316,7 +316,14 @@ class GradientSolver(torch.nn.Module):
             batch_init.requires_grad = True
 
             # We initialize the optimizer class passed in __init__ with the kwargs
-            optim = self.optimizer_cls([batch_init], **self.optimizer_kwargs)
+            opt_kwargs = dict(self.optimizer_kwargs)
+            if (
+                self.optimizer_cls is torch.optim.AdamW
+                and batch_init.is_cuda
+                and 'fused' not in opt_kwargs
+            ):
+                opt_kwargs['fused'] = True
+            optim = self.optimizer_cls([batch_init], **opt_kwargs)
 
             # Prepare Batch Infos
             # Slice the input info_dict and then expand dimensions
@@ -325,8 +332,8 @@ class GradientSolver(torch.nn.Module):
             )
 
             # Perform Gradient Descent for this batch
-            best_batch_score = float('inf')
-            stalled_steps = 0
+            best_score_t = torch.tensor(float('inf'), device=batch_init.device)
+            stalled_t = torch.zeros((), dtype=torch.long, device=batch_init.device)
 
             for step in range(self.n_steps):
                 current_info = expanded_infos.copy()
@@ -376,22 +383,19 @@ class GradientSolver(torch.nn.Module):
                     )
 
                 if self.early_stop_patience > 0:
-                    total_best_costs = costs.min(dim=1).values.detach().cpu().tolist()
-                    batch_score = float(np.mean(total_best_costs))
-                    if self._has_significant_improvement(
-                        batch_score,
-                        best_batch_score,
-                        self.early_stop_rel_delta,
+                    batch_score_t = costs.detach().min(dim=1).values.mean()
+                    # Track best/stalled on-device to avoid GPU->CPU syncs before min_its.
+                    improved = (~torch.isfinite(best_score_t)) | (
+                        (best_score_t - batch_score_t)
+                        > (self.early_stop_rel_delta * best_score_t.abs().clamp_min(1e-12))
+                    )
+                    best_score_t = torch.where(improved, batch_score_t, best_score_t)
+                    stalled_t = torch.where(improved, torch.zeros_like(stalled_t), stalled_t + 1)
+                    if (
+                        step + 1 >= self.min_its
+                        and int(stalled_t.item()) >= self.early_stop_patience
                     ):
-                        best_batch_score = batch_score
-                        stalled_steps = 0
-                    else:
-                        stalled_steps += 1
-                        if (
-                            step + 1 >= self.min_its
-                            and stalled_steps >= self.early_stop_patience
-                        ):
-                            break
+                        break
 
             iters_run = step + 1  # actual GD iterations for this batch (early-stop aware)
 

@@ -209,6 +209,8 @@ def load_model(cfg: DictConfig, model=None):
 
     model = model.eval()
     model.interpolate_pos_encoding = True
+    if cfg.eval.get("compile_predictor", False) and hasattr(model, "predictor"):
+        model.predictor = torch.compile(model.predictor)
     return model
 
 
@@ -373,13 +375,19 @@ def _run_chunked_eval(
             ]
         for gen, seed in gens:
             gen.manual_seed(seed + start)
+        if getattr(policy, "solver", None) is not None and hasattr(policy.solver, "model"):
+            for m in policy.solver.model.modules():
+                if hasattr(m, "reset_scale"):
+                    m.reset_scale()
         # shallow per-episode copies: evaluate_from_dataset reassigns their columns in place
         chunk = {**payload, "data": [dict(ep) for ep in payload["data"][start:end]], "episodes_idx": ep_idx[start:end]}
         world = swm.World(**{**world_cfg, "num_envs": end - start}, image_shape=image_shape)
         try:
             world.set_policy(policy)
             t0 = time.time()
-            with torch.enable_grad(), sdpa_kernel(SDPBackend.MATH):
+            with torch.enable_grad(), sdpa_kernel(
+                [SDPBackend.FLASH_ATTENTION, SDPBackend.EFFICIENT_ATTENTION, SDPBackend.MATH]
+            ):
                 metrics = world.evaluate_from_dataset(
                     None,
                     episodes_idx=None,
@@ -433,6 +441,8 @@ def run_planning_eval(
     model=None,
     results_dir: str | Path | None = None,
 ):
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
     cfg = OmegaConf.create(OmegaConf.to_container(cfg, resolve=False))
     resolved_results_dir = resolve_results_dir(cfg, results_dir)
     resolved_results_dir.mkdir(parents=True, exist_ok=True)
@@ -481,7 +491,9 @@ def run_planning_eval(
         world.set_policy(policy)
 
         start_time = time.time()
-        with torch.enable_grad(), sdpa_kernel(SDPBackend.MATH):
+        with torch.enable_grad(), sdpa_kernel(
+                [SDPBackend.FLASH_ATTENTION, SDPBackend.EFFICIENT_ATTENTION, SDPBackend.MATH]
+            ):
             callables = OmegaConf.to_container(
                 cfg.eval.get("callables"), resolve=True
             )
