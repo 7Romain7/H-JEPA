@@ -85,6 +85,20 @@ class LatentActorSolver(nn.Module):
                 f'action_dim * action_block ({expected})'
             )
 
+    @property
+    def n_envs(self) -> int:
+        return self._n_envs
+
+    @property
+    def action_dim(self) -> int:
+        if self._action_dim is None or self._config is None:
+            return self.actor.action_dim
+        return self._action_dim * int(self._config.action_block)
+
+    @property
+    def horizon(self) -> int:
+        return 1
+
     def __call__(self, *args: Any, **kwargs: Any) -> dict:
         return self.solve(*args, **kwargs)
 
