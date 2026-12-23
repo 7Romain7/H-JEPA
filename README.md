@@ -112,6 +112,7 @@ les limites sont dans [`resultats/`](resultats/README.md).
 |---|---|
 | [`METHODE.md`](METHODE.md) | théorie, ce qui est gelé et ce qui est appris, planner, toutes les têtes avec leur perte, protocole d'évaluation, carte du code et commandes pour refaire un run |
 | [`resultats/`](resultats/README.md) | tableaux complets par environnement, limites et fichiers bruts de chaque run |
+| [`references/`](references/README.md) | banque d'articles clés (`SUMMARY.md` + script de téléchargement des PDF) |
 | [`code/`](code/docs/README_H-JEPA.md) | code de H-JEPA avec nos ajouts, et sa documentation d'origine en anglais dans `code/docs/` |
 
 Notre code se trouve dans `code/h_jepa/`, au milieu du code de H-JEPA. La carte du
