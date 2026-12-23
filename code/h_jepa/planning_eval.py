@@ -213,6 +213,17 @@ def load_model(cfg: DictConfig, model=None):
 
 
 def build_solver(cfg: DictConfig, model):
+    policy_path = cfg.get("gcrl_policy", None)
+    if policy_path:
+        from gcrl_policy import LatentActorSolver
+
+        actor = torch.load(policy_path, map_location="cpu", weights_only=False)
+        return LatentActorSolver(
+            model=model,
+            actor=actor,
+            device=cfg.solver.get("device", "cuda"),
+            seed=int(cfg.seed),
+        )
     if _is_hierarchical_solver(cfg):
         return build_hierarchical_solver(cfg, model)
     return hydra.utils.instantiate(cfg.solver, model=model)

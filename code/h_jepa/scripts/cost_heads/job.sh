@@ -70,6 +70,29 @@ case $kind in
     python train_cost_head.py --latents "$LAT" --seed "$seed" \
       --ckpt "$(ckpt "$seed")" --out "$NS/heads/$name/seed$seed" "$@"
     ;;
+  policy)
+    # policy <seed> <name> [--value-head <head-name-or-path>] <train_gcrl_policy args...>
+    seed=$1; name=$2; shift 2
+    args=()
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --value-head ] && [ $# -ge 2 ]; then
+        vh=$2; shift 2
+        if [ -f "$NS/heads/$vh/seed$seed/head.pt" ]; then vh="$NS/heads/$vh/seed$seed/head.pt"; fi
+        args+=(--value-head "$vh")
+      else
+        args+=("$1"); shift
+      fi
+    done
+    python train_gcrl_policy.py --latents "$LAT" --seed "$seed" \
+      --ckpt "$(ckpt "$seed")" --out "$NS/policies/$name/seed$seed" "${args[@]}"
+    ;;
+  eval_policy)
+    # eval_policy <config> <seed> <policy_name_or_path> <run_name> [extra Hydra overrides...]
+    config=$1; seed=$2; pol=$3; name=$4; shift 4
+    if [ -f "$NS/policies/$pol/seed$seed/policy.pt" ]; then pol="$NS/policies/$pol/seed$seed/policy.pt"; fi
+    python eval.py --config-name "$config" seed="$seed" policy="$(ckpt "$seed")" \
+      ++gcrl_policy="$pol" output.dir="$NS/results/plan/$name/seed$seed" "$@"
+    ;;
   diag)
     # diag <seed> [tag=<tag>] <name=spec>... -> results/diag/seed<seed>[_<tag>].json
     seed=$1; shift
