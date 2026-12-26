@@ -211,6 +211,38 @@ class HilpHead(CostHead):
         return -(v1 + v2) / 2
 
 
+class VFQuasiHead(CostHead):
+    """Quasimetric value head (Destrade et al. 2026, arXiv:2601.00844 'VF_quasi'):
+    V(z, g) = -d_IQE(phi(z), phi(g)), two IQE networks trained with the GCIVL expectile
+    TD loss; the cost is the mean of the two quasimetric distances."""
+    name = 'vf_quasi'
+
+    def __init__(self, in_dim=192, hidden=512, n_comp=64, comp_dim=8):
+        super().__init__()
+        self.n_comp = n_comp
+        self.phi1 = mlp(in_dim, hidden, n_comp * comp_dim, depth=3)
+        self.phi2 = mlp(in_dim, hidden, n_comp * comp_dim, depth=3)
+        self.alpha1_raw = nn.Parameter(torch.zeros(()))
+        self.alpha2_raw = nn.Parameter(torch.zeros(()))
+
+    def _dist(self, ez, eg, alpha_raw):
+        d = iqe(ez, eg, self.n_comp)
+        alpha = torch.sigmoid(alpha_raw)
+        return alpha * d.max(-1).values + (1 - alpha) * d.mean(-1)
+
+    def values(self, z, g):
+        d1 = self._dist(self.phi1(z), self.phi1(g), self.alpha1_raw)
+        d2 = self._dist(self.phi2(z), self.phi2(g), self.alpha2_raw)
+        return -d1, -d2
+
+    def embed(self, z):
+        return self.phi1(z)
+
+    def pair_cost(self, z, g):
+        v1, v2 = self.values(z, g)
+        return -(v1 + v2) / 2
+
+
 class CrlHead(CostHead):
     """Contrastive RL with a metric critic f(z, g) = -||phi(z) - psi(g)|| (Eysenbach et al.
     2022, metric variant): phi encodes the state, psi the goal; the cost is the distance."""

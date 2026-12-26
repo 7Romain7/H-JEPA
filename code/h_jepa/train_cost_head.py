@@ -36,7 +36,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from cost_heads import CrlHead, GCIVLHead, HilpHead, KnnHead, Level2Head,ProjHead, QRLHead, QueryHead, SlowHead, effective_rank
+from cost_heads import CrlHead, GCIVLHead, HilpHead, KnnHead, Level2Head, ProjHead, QRLHead, QueryHead, SlowHead, VFQuasiHead, effective_rank
 from cost_heads_data import FRAMESKIP, Latents, load_hjepa
 from loss import SIGReg
 
@@ -343,7 +343,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--latents', required=True)
     p.add_argument('--seed', type=int, required=True, help='model seed (selects the latents)')
-    p.add_argument('--head', choices=['straight', 'qrl', 'gcivl', 'hilp', 'query', 'sup', 'crl', 'steps', 'geo', 'slow', 'knn'], required=True)
+    p.add_argument('--head', choices=['straight', 'qrl', 'gcivl', 'hilp', 'vf_quasi', 'query', 'sup', 'crl', 'steps', 'geo', 'slow', 'knn'], required=True)
     p.add_argument('--knn-lam', type=float, default=1.0,
                    help='knn: weight of the squared distance to the nearest latent of the bank, added to the L2')
     p.add_argument('--knn-bank', type=int, default=10000,
@@ -461,6 +461,8 @@ def main():
         lam_raw = torch.nn.Parameter(torch.zeros((), device=dev))
     elif a.head == 'hilp':
         head = HilpHead(D, 512, a.out_dim)
+    elif a.head == 'vf_quasi':
+        head = VFQuasiHead(D, 512)
     elif a.head == 'crl':
         head = CrlHead(D, 512, a.out_dim)
     elif a.head == 'slow':  # fixed projection on the --out-dim slowest directions, nothing to train
@@ -510,7 +512,7 @@ def main():
         return
     params = list(head.parameters()) + ([lam_raw] if lam_raw is not None else [])
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=1e-4)
-    if a.head in ('gcivl', 'hilp'):
+    if a.head in ('gcivl', 'hilp', 'vf_quasi'):
         target = copy.deepcopy(head).requires_grad_(False)
 
     rank_idx = torch.randperm(lat.z.shape[0], generator=torch.Generator().manual_seed(0))[:10000].to(dev)
