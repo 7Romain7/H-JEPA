@@ -26,8 +26,8 @@ This directly instantiates LeCun's modular *World Model + Cost Module + Configur
 | **Pixel MBRL** (DreamerV3, PlaNet) | No (pixel decoder) | Partial (co-trained reward head) | Yes | Yes | Partial | Partial |
 | **Model-Free GCRL** (GCIVL-AWR, HILP-AWR) | N/A | Yes (on frozen latents) | Yes | Weak at long range (`d=5`) | No (MSE averages modes) | N/A (no planner) |
 | **H-JEPA** (hierarchical L2 planning) | Yes | Yes | No (3 levels required) | Moderate (`73.3%` AntMaze) | Moderate | No (L2 cost only) |
-| **Value-Guided JEPA** (`2601.00844`) | Yes | Yes | Yes | Moderate (`VF_quasi` < `HILP`/`GCIVL`) | Good (`48.0%` GD Push-T) | No (no policy proposal or 2×2 diagnosis) |
-| **Ours (Frozen JEPA + Modular Cost & Proposal)** | **Yes** | **Yes** | **Yes (flat 1-level)** | **Strong (`84.0%` d=3, `60.0%` d=5)** | **Strong (planning avoids mode averaging)** | **Yes (2×2 diagnosis + policy-warm CEM + non-RL `p_φ`)** |
+| **Value-Guided JEPA** (`2601.00844`) | Yes | Yes | Yes | Strong when HP-matched (`85.3%` AntMaze `d=3`) | Good (`48.0%` GD Push-T) | No (no policy proposal or 2×2 diagnosis) |
+| **Ours (Frozen JEPA + Modular Cost & Proposal)** | **Yes** | **Yes** | **Yes (flat 1-level)** | **SOTA (`94.0%` d=3, `72.0%` d=5, `36.0%` d=7)** | **Strong (`66.0%` Flow-CEM `hilp`, `78.0%` `RnC`)** | **Yes (2×2 diagnosis + policy-warm CEM + non-RL `p_φ`)** |
 
 ---
 
