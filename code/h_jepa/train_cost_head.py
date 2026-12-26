@@ -99,11 +99,25 @@ def expectile(adv, diff, tau):
     return (w * diff.pow(2)).mean()
 
 
-def gcivl_loss(head, target, lat, i, a, gen):
+def gcivl_loss(head, target, lat, i, a, gen, rollout_ctx=None):
     g = sample_goals(lat, i, gen, a)
     success = (g == i).float()
     r, m = success - 1.0, 1.0 - success
     zs, zs1, zg = lat.z[i], lat.z[i + S], lat.z[g]
+    if rollout_ctx is not None and a.pred_p > 0:
+        jepa1, acts, ep_start = rollout_ctx
+        from cost_diagnostic import rollout
+        k = int(torch.randint(1, a.pred_kmax + 1, (1,), generator=gen, device=i.device))
+        mask = (torch.rand(i.shape, generator=gen, device=i.device) < a.pred_p) & (i - S * k >= ep_start[i])
+        if mask.any():
+            im = i[mask]
+            s = im - S * k
+            idx = s[:, None] + torch.arange(S * (k + 1), device=i.device)[None]
+            pred_pair = rollout(jepa1, lat.z[s], acts[idx].reshape(len(im), k + 1, -1))[:, -2:].float()
+            zs = zs.clone()
+            zs1 = zs1.clone()
+            zs[mask] = pred_pair[:, 0]
+            zs1[mask] = pred_pair[:, 1]
     with torch.no_grad():
         nv1, nv2 = target.values(zs1, zg)
         nv = torch.minimum(nv1, nv2)
@@ -471,7 +485,8 @@ def main():
         head = KnnHead(lat.z[torch.randperm(lat.z.shape[0], generator=torch.Generator().manual_seed(0))[:a.knn_bank].to(dev)], a.knn_lam)
     else:
         head = GCIVLHead(D)
-    if a.pred_check or (a.head in ('sup', 'slow') and (a.pred_p > 0 or a.slow_pred_k > 0)):  # frozen predictor and normalized actions, as cost_diagnostic.py
+    rollout_ctx = None
+    if a.pred_check or (a.head in ('sup', 'slow', 'gcivl', 'hilp', 'vf_quasi') and (a.pred_p > 0 or a.slow_pred_k > 0)):  # frozen predictor and normalized actions, as cost_diagnostic.py
         import numpy as np
         from cost_heads_data import action_stats
         jepa1 = load_hjepa(a.ckpt, dev).jepas[0]
@@ -479,6 +494,7 @@ def main():
         raw = np.load(Path(a.latents) / 'meta.npz')['action']
         acts = torch.as_tensor(np.nan_to_num((raw - amean) / astd), device=dev)
         ep_start = torch.as_tensor(lat.frame_ep_start, device=dev)
+        rollout_ctx = (jepa1, acts, ep_start)
         # fixed frames of the offline measure, drawn once: the log lines are comparable
         ev = torch.randperm(lat.z.shape[0], generator=torch.Generator().manual_seed(1))[:4096].to(dev)
         ev = ev[ev - S * a.pred_kmax >= ep_start[ev]]
@@ -543,7 +559,7 @@ def main():
         elif a.head == 'geo':
             loss, info = geo_loss(head, lat, i, a, gen, geo)
         else:
-            loss, info = gcivl_loss(head, target, lat, i, a, gen)
+            loss, info = gcivl_loss(head, target, lat, i, a, gen, rollout_ctx=rollout_ctx)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 10.0)
