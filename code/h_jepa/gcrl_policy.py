@@ -120,11 +120,12 @@ class LatentActorSolver(nn.Module):
         z = self.model.encode(enc_obs)['embed_0'][:, -1]  # (B, D)
 
         # Encode goal observation (matches JEPA.get_cost, including goal_proprio on AntMaze)
-        enc_goal = {k: v for k, v in obs.items() if k != 'action'}
+        enc_goal = {k: v for k, v in obs.items()}
         enc_goal['pixels'] = enc_goal['goal']
         for k in list(enc_goal.keys()):
             if k.startswith('goal_'):
                 enc_goal[k[len('goal_') :]] = enc_goal.pop(k)
+        enc_goal.pop('action', None)
         g = self.model.encode(enc_goal)['embed_0'][:, -1]  # (B, D)
 
         act = self.actor(z.float(), g.float()).unsqueeze(1).cpu()  # (B, 1, A * action_block)
