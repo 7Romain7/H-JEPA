@@ -226,6 +226,10 @@ def build_solver(cfg: DictConfig, model):
         )
     if _is_hierarchical_solver(cfg):
         return build_hierarchical_solver(cfg, model)
+    proposal_path = cfg.get("proposal_policy", None)
+    if proposal_path:
+        actor = torch.load(proposal_path, map_location="cpu", weights_only=False)
+        return hydra.utils.instantiate(cfg.solver, model=model, proposal_actor=actor)
     return hydra.utils.instantiate(cfg.solver, model=model)
 
 
